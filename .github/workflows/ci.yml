@@ -19,7 +19,7 @@ on:
       cwipc-version:
         description: 'cwipc version to test against: a release tag, or master (macOS: brew --HEAD)'
         required: false
-        default: 'v8.3.0'
+        default: 'v8.3.1'
       gpu:
         description: 'macOS: also run the URP jobs with a graphics device (unity-builder enableGpu); the BIRP job always has one'
         type: boolean
@@ -81,13 +81,13 @@ jobs:
           restore-keys: |
             Library-macOS-${{ matrix.arch }}-${{ matrix.project }}-
 
-      # The action and cwipc both from the v8.3.0 release (cwi-dis/cwipc#354). To test
+      # The action and cwipc both from the v8.3.1 release (cwi-dis/cwipc#354). To test
       # against cwipc master, run the workflow by hand with cwipc-version: master (not
       # nightly: on macOS the action's brew method only knows master, brew --HEAD).
       - id: cwipc
-        uses: cwi-dis/cwipc/.github/actions/install-cwipc@v8.3.0
+        uses: cwi-dis/cwipc/.github/actions/install-cwipc@v8.3.1
         with:
-          version: ${{ inputs.cwipc-version || 'v8.3.0' }}
+          version: ${{ inputs.cwipc-version || 'v8.3.1' }}
 
       # Temporary workaround: Unity Hub 3.22.6 instead of brew's latest. Hub 4.x no longer
       # supports the headless install unity-builder v5.0.1 uses ("'install' is not supported
@@ -169,7 +169,7 @@ jobs:
         run: |
           docker build \
             --build-arg UNITY_VERSION=${{ steps.unity.outputs.version }} \
-            --build-arg CWIPC_VERSION=${{ inputs.cwipc-version == 'master' && 'nightly' || inputs.cwipc-version || 'v8.3.0' }} \
+            --build-arg CWIPC_VERSION=${{ inputs.cwipc-version == 'master' && 'nightly' || inputs.cwipc-version || 'v8.3.1' }} \
             -t cwipc-unity-ci:linux .github/docker/linux
 
       - name: Run EditMode tests
@@ -250,7 +250,7 @@ jobs:
         run: |
           docker build \
             --build-arg UNITY_VERSION=${{ steps.unity.outputs.version }} \
-            --build-arg CWIPC_VERSION=${{ inputs.cwipc-version == 'master' && 'nightly' || inputs.cwipc-version || 'v8.3.0' }} \
+            --build-arg CWIPC_VERSION=${{ inputs.cwipc-version == 'master' && 'nightly' || inputs.cwipc-version || 'v8.3.1' }} \
             -t cwipc-unity-ci:windows .github/docker/windows
 
       # Temporary workaround: unity-builder (with CiTestRunner, as on macOS) instead of
