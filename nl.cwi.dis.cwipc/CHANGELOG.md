@@ -1,13 +1,10 @@
 # Changelog
 
-## [unreleased]
+## [8.3.1] - 2026-12-03
 
-- Statistics: every aggregating component writes a final record when it stops, and the default stats interval is final-only (`-1`). Breaking for `Statistics` subclasses: they implement `OutputAggregate()`, and the constructor no longer takes an interval (#89)
-- Stats records include `interval_s` and raw counts (`n_*`, `bytes`), leave out averages when there is nothing to average, and no longer depend on the locale (#89)
-- `PointCloudRenderer` also writes stats records when no new point clouds arrive (#89)
-- Camera readers log self-view drops as `fps_dropped_self`, like the prerecorded reader (was `selfdrop_fps`) (#97)
-- Encoder stats records include the size of the encoded point clouds (`bytes_per_packet`, `bytes`), dropped ones included (#96)
-- A thread that doesn't stop in time also writes a stats record (`join_timeout=1`); `AsyncWorker.JoinHelperThread()` does the same for helper threads (#88)
+- Supports cwipc 8.3.1 (Android native libraries updated), which fixes the hugely negative latencies with the Orbbec capturer (#99, cwi-dis/cwipc#392)
+- Statistics: every component writes a final record when it stops, the default interval is final-only, and records no longer depend on the locale. Breaking for `Statistics` subclasses: they implement `OutputAggregate()`, and the constructor takes no interval (#89)
+- More in the stats records: a record for every dropped frame (#102), encoded point cloud sizes (#96), threads that don't stop in time (#88), and `latency_max_ms` is the highest display age (#57); camera readers' `selfdrop_fps` is now `fps_dropped_self` (#97)
 
 ## [8.3.0] - 2026-11-20
 
