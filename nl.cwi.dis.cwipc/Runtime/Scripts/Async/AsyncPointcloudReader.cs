@@ -255,6 +255,28 @@ namespace Cwipc
             }
         }
 
+        /// <summary>
+        /// Find the head in the most recent point cloud (#106). Runs on the caller's thread: only taking
+        /// a reference to the point cloud holds the lock, so the capture thread isn't held up.
+        /// </summary>
+        public DetectedHead? DetectHead(bool octreeVoxelization = false)
+        {
+            cwipc.pointcloud pc;
+            lock (this)
+            {
+                if (mostRecentPC == null) return null;
+                pc = (cwipc.pointcloud)mostRecentPC.AddRef();
+            }
+            try
+            {
+                return HeadDetection.Detect(pc, octreeVoxelization);
+            }
+            finally
+            {
+                pc.free();
+            }
+        }
+
         public int GetCameraCount()
         {
             cwipc.tileinfo[] origTileInfo;

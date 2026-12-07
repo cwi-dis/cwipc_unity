@@ -1,5 +1,9 @@
 # Changelog
 
+## [unreleased]
+
+- Head detector: finds the head in the captured point cloud and writes it as stats records, with an indicator for checking it (#106)
+
 ## [8.3.1] - 2026-12-03
 
 - Supports cwipc 8.3.1 (Android native libraries updated), which fixes the hugely negative latencies with the Orbbec capturer (#99, cwi-dis/cwipc#392)

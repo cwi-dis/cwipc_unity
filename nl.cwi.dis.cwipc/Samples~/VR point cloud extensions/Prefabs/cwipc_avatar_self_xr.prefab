@@ -60,6 +60,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7018784957318502208}
   - component: {fileID: 1911508270948310340}
+  - component: {fileID: 5709969477675118899}
   m_Layer: 0
   m_Name: PointCloudPipeline
   m_TagString: Untagged
@@ -113,6 +114,45 @@ MonoBehaviour:
   _transmitter: {fileID: 5158608789170169691}
   enableTransmission: 1
   _forceUntiled: 0
+--- !u!114 &5709969477675118899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2391882678302957417}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff0ef4ec51e4c47febed52d4c6cfa59a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Cwipc::Cwipc.HeadDetector
+  pointCloudPipeline: {fileID: 0}
+  pointCloudTransform: {fileID: 0}
+  compareWith: {fileID: 7046183295713798224}
+  detectionInterval: 0.2
+  octreeVoxelization: 0
+  writeStats: 1
+  headDetected:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 2845615340732228514}
+        m_TargetAssemblyTypeName: Cwipc.HeadIndicator, Cwipc
+        m_MethodName: Show
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  worldCentroid: {x: 0, y: 0, z: 0}
+  worldTop: {x: 0, y: 0, z: 0}
+  confidence: 0
+  timestamp: 0
+  diagnostics: 
+  detectionDurationMs: 0
 --- !u!1 &2942035106827000202
 GameObject:
   m_ObjectHideFlags: 0
@@ -144,8 +184,56 @@ Transform:
   m_Children:
   - {fileID: 412585988519733524}
   - {fileID: 7824105976847138353}
+  - {fileID: 6006495613429191902}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2947890712241335659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6006495613429191902}
+  - component: {fileID: 2845615340732228514}
+  m_Layer: 0
+  m_Name: HeadIndicator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &6006495613429191902
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2947890712241335659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2942035106827000207}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2845615340732228514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2947890712241335659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9f18e36d59094f84b6f5761d20586d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Cwipc::Cwipc.HeadIndicator
+  radius: 0.1
+  lineWidth: 0.005
+  hideAfter: 1
 --- !u!1 &2997031952681987209
 GameObject:
   m_ObjectHideFlags: 0
@@ -522,6 +610,11 @@ PrefabInstance:
 --- !u!4 &412585988519733524 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4860176230215406221, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+  m_PrefabInstance: {fileID: 5101202075787525017}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7046183295713798224 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2810824659803771849, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
   m_PrefabInstance: {fileID: 5101202075787525017}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &8511368928710340876 stripped
