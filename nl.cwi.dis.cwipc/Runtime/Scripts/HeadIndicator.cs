@@ -10,7 +10,7 @@ namespace Cwipc
     public class HeadIndicator : MonoBehaviour
     {
         [Tooltip("Radius of the circles, in meters")]
-        public float radius = 0.1f;
+        public float radius = 0.12f;
         [Tooltip("Line width, in meters")]
         public float lineWidth = 0.005f;
         [Tooltip("Hide the indicator if no head was reported for this many seconds")]

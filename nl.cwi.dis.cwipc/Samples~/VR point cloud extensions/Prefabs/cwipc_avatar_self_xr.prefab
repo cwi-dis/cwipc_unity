@@ -231,7 +231,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9f18e36d59094f84b6f5761d20586d2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Cwipc::Cwipc.HeadIndicator
-  radius: 0.1
+  radius: 0.12
   lineWidth: 0.005
   hideAfter: 1
 --- !u!1 &2997031952681987209

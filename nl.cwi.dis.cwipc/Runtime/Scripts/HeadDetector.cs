@@ -144,7 +144,7 @@ namespace Cwipc
         {
             if (!haveDetection) return;
             Gizmos.color = Color.HSVToRGB(Mathf.Clamp01(confidence) / 3f, 1f, 1f); // red, yellow, green, like HeadIndicator
-            Gizmos.DrawWireSphere(worldCentroid, 0.1f);
+            Gizmos.DrawWireSphere(worldCentroid, 0.12f); // same as HeadIndicator.radius
             Gizmos.DrawLine(worldCentroid, worldTop);
             if (compareAtStart.HasValue)
             {
