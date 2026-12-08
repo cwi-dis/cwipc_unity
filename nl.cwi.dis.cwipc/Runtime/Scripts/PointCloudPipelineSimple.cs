@@ -245,6 +245,12 @@ namespace Cwipc
             return PCcapturer.GetPosition();
         }
 
+        // Pass-through, until #107.
+        public DetectedHead? DetectHead(bool octreeVoxelization = false)
+        {
+            return PCcapturer?.DetectHead(octreeVoxelization);
+        }
+
         public int GetCameraCount()
         {
             return PCcapturer.GetCameraCount();
