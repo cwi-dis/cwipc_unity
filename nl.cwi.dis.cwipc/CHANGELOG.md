@@ -1,8 +1,9 @@
 # Changelog
 
-## [unreleased]
+## [8.3.2] - 2026-12-08
 
 - Head detector: finds the head in the captured point cloud and writes it as stats records, with an indicator for checking it (#106)
+- Still uses cwipc 8.3.1: from now on cwipc_unity can be a patch release ahead of cwipc, and the next cwipc release skips to the next free number
 
 ## [8.3.1] - 2026-12-03
 
