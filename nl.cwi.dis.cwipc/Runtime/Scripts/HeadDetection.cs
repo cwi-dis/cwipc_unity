@@ -147,6 +147,23 @@ namespace Cwipc
         /// </summary>
         public static DetectedHead? Detect(cwipc.pointcloud pc, bool octreeVoxelization = false)
         {
+            return WithVoxelizedPoints<DetectedHead>(pc, octreeVoxelization, (points, nOriginal) =>
+            {
+                DetectedHead? rv = Detect(points, pc.timestamp());
+                if (rv == null) return null;
+                DetectedHead h = rv.Value;
+                h.diagnostics += string.Format(CultureInfo.InvariantCulture, ", original_points={0}", nOriginal);
+                return h;
+            });
+        }
+
+        /// <summary>
+        /// Voxelize pc to voxelSize (see Detect()), copy the points and call detect on them with the
+        /// number of points before voxelizing. Returns null for an empty point cloud. Doesn't free pc.
+        /// Shared with BodyDetection (#113).
+        /// </summary>
+        internal static T? WithVoxelizedPoints<T>(cwipc.pointcloud pc, bool octreeVoxelization, System.Func<NativeArray<cwipc.point>, int, T?> detect) where T : struct
+        {
             int nOriginal = pc.count();
             if (nOriginal == 0) return null;
             // Always, even if the reader voxelized already: cellsize() is also set on point clouds that
@@ -170,14 +187,7 @@ namespace Cwipc
                         throw new CwipcException($"HeadDetection: copied {ret} points, expected {n}");
                     }
                 }
-                DetectedHead? rv = Detect(points, pc.timestamp());
-                if (rv != null)
-                {
-                    DetectedHead h = rv.Value;
-                    h.diagnostics += string.Format(CultureInfo.InvariantCulture, ", original_points={0}", nOriginal);
-                    rv = h;
-                }
-                return rv;
+                return detect(points, nOriginal);
             }
             finally
             {

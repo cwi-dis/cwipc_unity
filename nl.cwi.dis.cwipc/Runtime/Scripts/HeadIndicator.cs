@@ -71,6 +71,8 @@ namespace Cwipc
         /// </summary>
         public void Show(Vector3 position, float confidence)
         {
+            // Not before Awake(): an inactive indicator (as in cwipc_avatar_self_xr) still gets the event.
+            if (circles == null) return;
             transform.position = position;
             // Hue 0 (red) to 1/3 (green): yellow halfway, easier to read than a red-green blend.
             Color color = Color.HSVToRGB(Mathf.Clamp01(confidence) / 3f, 1f, 1f);

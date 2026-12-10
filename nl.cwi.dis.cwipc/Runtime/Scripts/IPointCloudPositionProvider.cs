@@ -33,6 +33,38 @@ namespace Cwipc
         public string diagnostics;
     }
 
+    /// <summary>
+    /// The head and the body's forward direction found in a point cloud by
+    /// IPointCloudPositionProvider.DetectBody() (#113). Same coordinates as DetectedHead.
+    /// </summary>
+    public struct DetectedBody
+    {
+        /// <summary>The head, as DetectHead() would return it (timestamp, confidence, positions).</summary>
+        public DetectedHead head;
+        /// <summary>
+        /// Horizontal unit vector: the direction the body (not the head) faces. Zero if nothing was found.
+        /// Only meaningful with forwardConfidence above 0.
+        /// </summary>
+        public Vector3 forward;
+        /// <summary>
+        /// Heuristic score 0..1 for forward, not a probability. Callers choose their own threshold.
+        /// Above 0 only if the user stands with both arms stretched forward (see BodyDetection).
+        /// </summary>
+        public float forwardConfidence;
+        /// <summary>
+        /// Horizontal unit vector: mean direction of the arm points from the head, also when the arms aren't
+        /// forward. Zero if too few arm points were found. Used by BodyDetection.Guidance().
+        /// </summary>
+        public Vector3 armDirection;
+        /// <summary>True if arm points in front of the body were found on both sides of its midline (both arms).</summary>
+        public bool armsOnBothSides;
+        /// <summary>
+        /// Diagnostic name=value fields for head and forward (including the method used for forward),
+        /// for stats records only. Don't base decisions on it: that's what the confidences are for.
+        /// </summary>
+        public string diagnostics;
+    }
+
     public interface IPointCloudPositionProvider
     {
         Vector3? GetPosition();
@@ -45,5 +77,17 @@ namespace Cwipc
         /// in the pipelines are replaced (#107).
         /// </summary>
         DetectedHead? DetectHead(bool octreeVoxelization = false) => null;
+        /// <summary>
+        /// Find the head and the body's forward direction in the most recent point cloud (#113).
+        /// Returns null if there is nothing to measure. May be called from any thread.
+        /// The default implementation wraps DetectHead() with forwardConfidence 0, so providers that only
+        /// implement DetectHead() (VR2Gather's PointCloudPipelineSelf, for now) still work with HeadDetector.
+        /// </summary>
+        DetectedBody? DetectBody(bool octreeVoxelization = false)
+        {
+            DetectedHead? head = DetectHead(octreeVoxelization);
+            if (head == null) return null;
+            return new DetectedBody { head = head.Value, forwardConfidence = 0, diagnostics = head.Value.diagnostics + ", forward_method=unsupported" };
+        }
     }
 }

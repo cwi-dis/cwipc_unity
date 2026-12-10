@@ -256,10 +256,19 @@ namespace Cwipc
         }
 
         /// <summary>
-        /// Find the head in the most recent point cloud (#106). Runs on the caller's thread: only taking
-        /// a reference to the point cloud holds the lock, so the capture thread isn't held up.
+        /// Find the head in the most recent point cloud (#106): DetectBody() without the forward.
         /// </summary>
         public DetectedHead? DetectHead(bool octreeVoxelization = false)
+        {
+            return DetectBody(octreeVoxelization)?.head;
+        }
+
+        /// <summary>
+        /// Find the head and the body's forward direction in the most recent point cloud (#113). Runs on
+        /// the caller's thread: only taking a reference to the point cloud holds the lock, so the capture
+        /// thread isn't held up.
+        /// </summary>
+        public DetectedBody? DetectBody(bool octreeVoxelization = false)
         {
             cwipc.pointcloud pc;
             lock (this)
@@ -269,7 +278,7 @@ namespace Cwipc
             }
             try
             {
-                return HeadDetection.Detect(pc, octreeVoxelization);
+                return BodyDetection.Detect(pc, octreeVoxelization);
             }
             finally
             {
