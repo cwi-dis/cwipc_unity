@@ -68,8 +68,8 @@ public class CalibrationStatusDisplay : MonoBehaviour
         if (calibration.Estimate.HasValue)
         {
             var e = calibration.Estimate.Value;
-            s += $"fit {e.inliers}/{e.samples}  yaw {e.yaw:F0}  offset {e.offset.x:F2},{e.offset.z:F2}\n";
-            s += $"residual {e.residualDistance * 100:F0} cm {e.residualAngle:F1} deg  {(e.agreed ? "AGREED" : "not agreed")}";
+            s += $"fit {e.inliers}/{e.samples}  yaw {e.yaw:F0}  offset {e.offset.x:F2},{e.offset.y:F2},{e.offset.z:F2}\n";
+            s += $"residual {e.residualDistance * 100:F0} cm {e.residualAngle:F1} deg  height {e.residualHeight * 100:F0} cm  {(e.agreed ? "AGREED" : "not agreed")}";
         }
         else
         {

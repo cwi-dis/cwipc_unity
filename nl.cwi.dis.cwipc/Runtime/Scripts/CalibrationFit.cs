@@ -5,7 +5,6 @@ namespace Cwipc
 {
     /// <summary>
     /// One sample for CalibrationFit (#112): what the point cloud and the HMD see of the participant at the same moment.
-    /// Only X and Z are used; Y is ignored.
     /// </summary>
     public struct CalibrationSample
     {
@@ -22,14 +21,14 @@ namespace Cwipc
     }
 
     /// <summary>
-    /// Result of CalibrationFit.Estimate(): the calibration transform (yaw around Y, then an X/Z offset) from
+    /// Result of CalibrationFit.Estimate(): the calibration transform (yaw around Y, then an offset) from
     /// capture coordinates to player space, and how well the samples agree with it.
     /// </summary>
     public struct CalibrationEstimate
     {
         /// <summary>Rotation around Y in degrees, as in Quaternion.Euler(0, yaw, 0).</summary>
         public float yaw;
-        /// <summary>Translation after the rotation. Y is always 0.</summary>
+        /// <summary>Translation after the rotation. Y corrects the difference between the two floors (capture and HMD tracking).</summary>
         public Vector3 offset;
         /// <summary>Samples in the window.</summary>
         public int samples;
@@ -39,7 +38,9 @@ namespace Cwipc
         public float residualDistance;
         /// <summary>Mean angle between HMD forward and the transformed body forward over the inliers, in degrees.</summary>
         public float residualAngle;
-        /// <summary>Enough inliers, and the residuals are within the agreement tolerances.</summary>
+        /// <summary>Mean height difference between HMD and the transformed eye position over the inliers, in metres. Reported only, not part of agreed.</summary>
+        public float residualHeight;
+        /// <summary>Enough inliers, and residualDistance and residualAngle are within the agreement tolerances.</summary>
         public bool agreed;
 
         public Quaternion rotation => Quaternion.Euler(0, yaw, 0);
@@ -47,9 +48,7 @@ namespace Cwipc
         /// <summary>Capture coordinates to player space.</summary>
         public Vector3 Apply(Vector3 p)
         {
-            Vector3 r = rotation * p + offset;
-            r.y = p.y;
-            return r;
+            return rotation * p + offset;
         }
     }
 
@@ -84,6 +83,8 @@ namespace Cwipc
 
         /// <summary>Distance from the head centroid to the eyes along the body forward (metres), for EyePosition().</summary>
         public const float eyeForwardOffset = 0.08f;
+        /// <summary>Distance from the top of the head down to the eyes (metres), for EyePosition().</summary>
+        public const float eyeBelowTop = 0.12f;
 
         readonly List<CalibrationSample> samples = new List<CalibrationSample>();
 
@@ -102,12 +103,15 @@ namespace Cwipc
         }
 
         /// <summary>
-        /// Eye position from a detected body: the head centroid moved forward by eyeForwardOffset. The point cloud
-        /// head centroid is in the middle of the head, the HMD camera at the eyes.
+        /// Eye position from a detected body: horizontally the head centroid moved forward by forwardOffset, vertically
+        /// belowTop under the top of the head. The point cloud head centroid is in the middle of the head (and its height
+        /// depends on how much of the head the slab contains), the HMD camera at the eyes.
         /// </summary>
-        public static Vector3 EyePosition(DetectedBody body, float forwardOffset = eyeForwardOffset)
+        public static Vector3 EyePosition(DetectedBody body, float forwardOffset = eyeForwardOffset, float belowTop = eyeBelowTop)
         {
-            return body.head.centroid + body.forward * forwardOffset;
+            Vector3 eye = body.head.centroid + body.forward * forwardOffset;
+            eye.y = body.head.top.y - belowTop;
+            return eye;
         }
 
         /// <summary>Yaw (degrees) that turns the point cloud forward of a sample into its HMD forward.</summary>
@@ -116,10 +120,10 @@ namespace Cwipc
             return Vector3.SignedAngle(Flat(s.forward), Flat(s.hmdForward), Vector3.up);
         }
 
-        /// <summary>Offset for a sample at a given yaw: HMD position minus the rotated eye position, X/Z only.</summary>
+        /// <summary>Offset for a sample at a given yaw: HMD position minus the rotated eye position.</summary>
         public static Vector3 SampleOffset(CalibrationSample s, float yaw)
         {
-            return Flat(s.hmdPosition) - Flat(Quaternion.Euler(0, yaw, 0) * s.eye);
+            return s.hmdPosition - Quaternion.Euler(0, yaw, 0) * s.eye;
         }
 
         /// <summary>The current estimate, or null if there are no samples.</summary>
@@ -149,18 +153,21 @@ namespace Cwipc
                 Combine(use, out yaw, out offset);
             }
             var rv = new CalibrationEstimate { yaw = yaw, offset = offset, samples = samples.Count, inliers = inliers };
-            float distanceSum = 0, angleSum = 0;
+            float distanceSum = 0, angleSum = 0, heightSum = 0;
             int n = 0;
             for (int i = 0; i < samples.Count; i++)
             {
                 if (!use[i]) continue;
                 var s = samples[i];
-                distanceSum += (Flat(s.hmdPosition) - Flat(rv.Apply(s.eye))).magnitude;
+                Vector3 d = s.hmdPosition - rv.Apply(s.eye);
+                heightSum += Mathf.Abs(d.y);
+                distanceSum += Flat(d).magnitude;
                 angleSum += Mathf.Abs(Mathf.DeltaAngle(yaw, SampleYaw(s)));
                 n++;
             }
             rv.residualDistance = distanceSum / n;
             rv.residualAngle = angleSum / n;
+            rv.residualHeight = heightSum / n;
             rv.agreed = inliers >= minInliers && rv.residualDistance <= agreedDistance && rv.residualAngle <= agreedAngle;
             return rv;
         }

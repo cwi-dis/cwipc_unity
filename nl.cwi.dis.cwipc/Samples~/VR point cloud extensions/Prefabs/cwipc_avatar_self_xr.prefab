@@ -239,7 +239,7 @@ MonoBehaviour:
   stillDistance: 0.03
   stillAngle: 3
   stillTime: 0.5
-  maxPitch: 25
+  maxPitch: 60
   writeStats: 1
   fit:
     windowSize: 20
@@ -642,6 +642,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2942035106827000207}
     m_Modifications:
+    - target: {fileID: 4860176228497449858, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4860176228497449861, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
       propertyPath: pointCloudGO
       value: 

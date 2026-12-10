@@ -15,12 +15,13 @@ namespace Cwipc.Tests
             Vector3 forward = Quaternion.Euler(0, facing, 0) * Vector3.forward;
             Quaternion r = Quaternion.Euler(0, trueYaw, 0);
             Vector3 hmd = r * eye + trueOffset;
-            hmd += new Vector3(Random.Range(-noiseDistance, noiseDistance), 0, Random.Range(-noiseDistance, noiseDistance));
+            hmd += new Vector3(Random.Range(-noiseDistance, noiseDistance), Random.Range(-noiseDistance, noiseDistance), Random.Range(-noiseDistance, noiseDistance));
             Vector3 hmdForward = Quaternion.Euler(0, Random.Range(-noiseAngle, noiseAngle), 0) * (r * forward);
             return new CalibrationSample { eye = eye, forward = forward, hmdPosition = hmd, hmdForward = hmdForward, weight = weight };
         }
 
-        static readonly Vector3 offset = new Vector3(0.4f, 0, -1.3f);
+        // The Y part: the HMD's floor 4 cm higher than the capture floor, as seen live on 2026-12-10.
+        static readonly Vector3 offset = new Vector3(0.4f, -0.04f, -1.3f);
 
         [SetUp]
         public void SetUp()
@@ -51,7 +52,7 @@ namespace Cwipc.Tests
             Assert.AreEqual(30, e.yaw, 0.01f);
             Assert.AreEqual(offset.x, e.offset.x, 0.001f);
             Assert.AreEqual(offset.z, e.offset.z, 0.001f);
-            Assert.AreEqual(0, e.offset.y);
+            Assert.AreEqual(offset.y, e.offset.y, 0.001f);
             Assert.IsFalse(e.agreed, "one sample is below minInliers");
         }
 
@@ -65,6 +66,8 @@ namespace Cwipc.Tests
             Assert.AreEqual(-75, e.yaw, 2);
             Assert.AreEqual(offset.x, e.offset.x, 0.03f);
             Assert.AreEqual(offset.z, e.offset.z, 0.03f);
+            Assert.AreEqual(offset.y, e.offset.y, 0.03f);
+            Assert.Less(e.residualHeight, 0.03f);
             Assert.AreEqual(10, e.inliers);
             Assert.IsTrue(e.agreed, $"residual {e.residualDistance} m, {e.residualAngle} deg");
         }
@@ -133,7 +136,7 @@ namespace Cwipc.Tests
             Vector3 p = e.Apply(eye);
             Assert.AreEqual(s.hmdPosition.x, p.x, 0.001f);
             Assert.AreEqual(s.hmdPosition.z, p.z, 0.001f);
-            Assert.AreEqual(eye.y, p.y, "height is not changed");
+            Assert.AreEqual(s.hmdPosition.y, p.y, 0.001f);
         }
 
         [Test]
@@ -147,7 +150,7 @@ namespace Cwipc.Tests
             };
             Vector3 eye = CalibrationFit.EyePosition(body);
             Assert.AreEqual(1.5f - CalibrationFit.eyeForwardOffset, eye.z, 1e-5f);
-            Assert.AreEqual(1.65f, eye.y, 1e-5f);
+            Assert.AreEqual(1.75f - CalibrationFit.eyeBelowTop, eye.y, 1e-5f);
         }
     }
 }

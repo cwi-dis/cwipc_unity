@@ -14,8 +14,8 @@ namespace Cwipc
     /// Put it on the point cloud GameObject (in the samples: PointCloudPipeline) and wire
     /// HeadDetector.bodyDetected to AddDetection(). A detection becomes a CalibrationFit sample only if the head
     /// and the arms-forward pose were found (#113), the HMD is still (so capture latency doesn't matter), and the
-    /// HMD looks roughly level (its forward then stands for the body forward). Terms as in the #112 design comment
-    /// of 2026-12-10.
+    /// HMD isn't looking (nearly) straight up or down (its horizontal forward then stands for the body forward).
+    /// Terms as in the #112 design comment of 2026-12-10.
     /// </summary>
     public class PointCloudSelfCalibration : MonoBehaviour
     {
@@ -36,8 +36,8 @@ namespace Cwipc
         public float stillAngle = 3f;
         [Tooltip("Seconds the HMD has to be still")]
         public float stillTime = 0.5f;
-        [Tooltip("Maximum HMD pitch (degrees, up or down) for its forward to count as the body forward")]
-        public float maxPitch = 25f;
+        [Tooltip("Maximum HMD pitch (degrees, up or down) for its horizontal forward to count as the body forward. Tilting the head down to look at the hands doesn't change the horizontal forward")]
+        public float maxPitch = 60f;
         [Tooltip("Write a stats record for every detection")]
         public bool writeStats = true;
         [Tooltip("The fit and its tolerances")]
@@ -142,7 +142,7 @@ namespace Cwipc
                     if (applyEstimate && e.inliers >= fit.minInliers)
                     {
                         transform.localRotation = e.rotation;
-                        transform.localPosition = new Vector3(e.offset.x, transform.localPosition.y, e.offset.z);
+                        transform.localPosition = e.offset;
                     }
                 }
             }
@@ -181,16 +181,16 @@ namespace Cwipc
             string msg = $"pc_ts={body.head.timestamp}, status={lastStatus}, hmd_still={hmdStill}";
             if (lastStatus == SampleStatus.Used)
             {
-                msg += $", eye_x={Statistics.Num(sample.eye.x, 3)}, eye_z={Statistics.Num(sample.eye.z, 3)}, " +
-                    $"hmd_x={Statistics.Num(sample.hmdPosition.x, 3)}, hmd_z={Statistics.Num(sample.hmdPosition.z, 3)}, " +
+                msg += $", eye_x={Statistics.Num(sample.eye.x, 3)}, eye_y={Statistics.Num(sample.eye.y, 3)}, eye_z={Statistics.Num(sample.eye.z, 3)}, " +
+                    $"hmd_x={Statistics.Num(sample.hmdPosition.x, 3)}, hmd_y={Statistics.Num(sample.hmdPosition.y, 3)}, hmd_z={Statistics.Num(sample.hmdPosition.z, 3)}, " +
                     $"sample_yaw={Statistics.Num(CalibrationFit.SampleYaw(sample), 1)}, weight={Statistics.Num(sample.weight, 2)}";
             }
             if (Estimate.HasValue)
             {
                 var e = Estimate.Value;
-                msg += $", yaw={Statistics.Num(e.yaw, 1)}, offset_x={Statistics.Num(e.offset.x, 3)}, offset_z={Statistics.Num(e.offset.z, 3)}, " +
+                msg += $", yaw={Statistics.Num(e.yaw, 1)}, offset_x={Statistics.Num(e.offset.x, 3)}, offset_y={Statistics.Num(e.offset.y, 3)}, offset_z={Statistics.Num(e.offset.z, 3)}, " +
                     $"samples={e.samples}, inliers={e.inliers}, residual_m={Statistics.Num(e.residualDistance, 3)}, " +
-                    $"residual_deg={Statistics.Num(e.residualAngle, 1)}, agreed={e.agreed}";
+                    $"residual_deg={Statistics.Num(e.residualAngle, 1)}, residual_height_m={Statistics.Num(e.residualHeight, 3)}, agreed={e.agreed}";
             }
             Statistics.Output(nameof(PointCloudSelfCalibration), msg);
 #endif
