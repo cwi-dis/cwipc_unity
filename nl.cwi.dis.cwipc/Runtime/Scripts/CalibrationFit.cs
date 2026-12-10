@@ -66,6 +66,7 @@ namespace Cwipc
     /// Pure computation, so it can be tested with synthetic samples. Choosing the samples (pose, stillness) is the
     /// caller's job.
     /// </summary>
+    [System.Serializable]
     public class CalibrationFit
     {
         /// <summary>Samples kept.</summary>

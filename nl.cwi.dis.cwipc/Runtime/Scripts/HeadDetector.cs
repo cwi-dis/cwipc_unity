@@ -33,6 +33,8 @@ namespace Cwipc
         public bool writeStats = true;
         [Tooltip("Emitted after every detection: world position of the detected head (centroid) and confidence. For example HeadIndicator.Show")]
         public UnityEvent<Vector3, float> headDetected;
+        [Tooltip("Emitted after every detection: the DetectedBody in local coordinates of the point cloud (pointCloudTransform), as DetectBody() returned it. For example PointCloudSelfCalibration.AddDetection")]
+        public UnityEvent<DetectedBody> bodyDetected;
 
         [Header("Introspection (for debugging)")]
         [SerializeField] Vector3 worldCentroid;
@@ -133,6 +135,7 @@ namespace Cwipc
             }
 #endif
             headDetected?.Invoke(worldCentroid, confidence);
+            bodyDetected?.Invoke(body);
         }
 
         bool FindProvider()
