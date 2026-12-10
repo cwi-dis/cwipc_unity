@@ -251,6 +251,11 @@ namespace Cwipc
             return PCcapturer?.DetectHead(octreeVoxelization);
         }
 
+        public DetectedBody? DetectBody(bool octreeVoxelization = false)
+        {
+            return PCcapturer?.DetectBody(octreeVoxelization);
+        }
+
         public int GetCameraCount()
         {
             return PCcapturer.GetCameraCount();

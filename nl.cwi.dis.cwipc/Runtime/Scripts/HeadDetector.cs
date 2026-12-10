@@ -9,9 +9,9 @@ namespace Cwipc
     using Timestamp = System.Int64;
 
     /// <summary>
-    /// Head detector (#106): periodically finds the head in the captured point cloud (through
-    /// IPointCloudPositionProvider.DetectHead()), converts it to world coordinates and writes it as
-    /// stats records, optionally together with the position of another Transform (for example the
+    /// Head detector (#106): periodically finds the head and the body's forward direction (#113) in the
+    /// captured point cloud (through IPointCloudPositionProvider.DetectBody()), converts them to world
+    /// coordinates and writes them as stats records, optionally together with the position of another Transform (for example the
     /// player camera) so the two can be compared without aligning separate files.
     ///
     /// Enable or disable the component to switch detection on or off. The detection itself runs on a
@@ -38,12 +38,14 @@ namespace Cwipc
         [SerializeField] Vector3 worldCentroid;
         [SerializeField] Vector3 worldTop;
         [SerializeField] float confidence;
+        [SerializeField] Vector3 worldForward;
+        [SerializeField] float forwardConfidence;
         [SerializeField] Timestamp timestamp;
         [SerializeField] string diagnostics;
         [SerializeField] float detectionDurationMs;
 
         IPointCloudPositionProvider provider;
-        System.Threading.Tasks.Task<(DetectedHead?, float)> pending;
+        System.Threading.Tasks.Task<(DetectedBody?, float)> pending;
         Matrix4x4 pendingMatrix;
         Vector3? pendingCompare;
         Vector3? compareAtStart;
@@ -78,7 +80,7 @@ namespace Cwipc
             pending = System.Threading.Tasks.Task.Run(() =>
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                DetectedHead? rv = p.DetectHead(octree);
+                DetectedBody? rv = p.DetectBody(octree);
                 return (rv, (float)sw.Elapsed.TotalMilliseconds);
             });
         }
@@ -91,7 +93,7 @@ namespace Cwipc
             {
                 if (!warnedAboutException)
                 {
-                    Debug.LogError($"{Name()}: DetectHead() failed: {task.Exception?.InnerException}");
+                    Debug.LogError($"{Name()}: DetectBody() failed: {task.Exception?.InnerException}");
                     warnedAboutException = true;
                 }
                 return;
@@ -99,13 +101,18 @@ namespace Cwipc
             var (result, durationMs) = task.Result;
             detectionDurationMs = durationMs;
             if (result == null) return;
-            DetectedHead head = result.Value;
+            DetectedBody body = result.Value;
+            DetectedHead head = body.head;
             // The capturer may be slower than detectionInterval: report each point cloud once.
             if (haveDetection && head.timestamp == timestamp) return;
             haveDetection = true;
             timestamp = head.timestamp;
             confidence = head.confidence;
-            diagnostics = head.diagnostics;
+            diagnostics = body.diagnostics;
+            forwardConfidence = body.forwardConfidence;
+            worldForward = pendingMatrix.MultiplyVector(body.forward);
+            worldForward.y = 0;
+            worldForward = worldForward.normalized;
             worldCentroid = pendingMatrix.MultiplyPoint3x4(head.centroid);
             worldTop = pendingMatrix.MultiplyPoint3x4(head.top);
             compareAtStart = pendingCompare;
@@ -114,13 +121,14 @@ namespace Cwipc
             {
                 string msg = $"pc_ts={head.timestamp}, confidence={Statistics.Num(confidence, 2)}, " +
                     $"head_x={Statistics.Num(worldCentroid.x, 3)}, head_y={Statistics.Num(worldCentroid.y, 3)}, head_z={Statistics.Num(worldCentroid.z, 3)}, " +
-                    $"top_y={Statistics.Num(worldTop.y, 3)}";
+                    $"top_y={Statistics.Num(worldTop.y, 3)}, " +
+                    $"forward_confidence={Statistics.Num(forwardConfidence, 2)}, forward_x={Statistics.Num(worldForward.x, 3)}, forward_z={Statistics.Num(worldForward.z, 3)}";
                 if (pendingCompare.HasValue)
                 {
                     Vector3 c = pendingCompare.Value;
                     msg += $", compare_x={Statistics.Num(c.x, 3)}, compare_y={Statistics.Num(c.y, 3)}, compare_z={Statistics.Num(c.z, 3)}";
                 }
-                msg += $", {head.diagnostics}, detection_ms={Statistics.Num(detectionDurationMs, 1)}";
+                msg += $", {body.diagnostics}, detection_ms={Statistics.Num(detectionDurationMs, 1)}";
                 Statistics.Output(Name(), msg);
             }
 #endif
@@ -146,6 +154,17 @@ namespace Cwipc
             Gizmos.color = Color.HSVToRGB(Mathf.Clamp01(confidence) / 3f, 1f, 1f); // red, yellow, green, like HeadIndicator
             Gizmos.DrawWireSphere(worldCentroid, 0.12f); // same as HeadIndicator.radius
             Gizmos.DrawLine(worldCentroid, worldTop);
+            if (worldForward != Vector3.zero)
+            {
+                // Forward arrow at chest height, coloured by its own confidence.
+                Gizmos.color = Color.HSVToRGB(Mathf.Clamp01(forwardConfidence) / 3f, 1f, 1f);
+                Vector3 chest = worldCentroid + Vector3.down * 0.4f;
+                Vector3 tip = chest + worldForward * 0.5f;
+                Gizmos.DrawLine(chest, tip);
+                Vector3 side = Vector3.Cross(Vector3.up, worldForward) * 0.08f;
+                Gizmos.DrawLine(tip, tip - worldForward * 0.1f + side);
+                Gizmos.DrawLine(tip, tip - worldForward * 0.1f - side);
+            }
             if (compareAtStart.HasValue)
             {
                 Gizmos.color = Color.cyan;
