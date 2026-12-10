@@ -1,5 +1,9 @@
 # Changelog
 
+## [unreleased]
+
+- Body detector: `DetectBody()` finds the head and, with both arms stretched forward, which way the body faces; `BodyDetection.Guidance()` says how to get into that pose (#113)
+
 ## [8.3.2] - 2026-12-08
 
 - Head detector: finds the head in the captured point cloud and writes it as stats records, with an indicator for checking it (#106)
