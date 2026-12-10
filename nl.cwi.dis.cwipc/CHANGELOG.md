@@ -3,6 +3,7 @@
 ## [unreleased]
 
 - Body detector: `DetectBody()` finds the head and, with both arms stretched forward, which way the body faces; `BodyDetection.Guidance()` says how to get into that pose (#113)
+- Automatic self-calibration, first version: `PointCloudSelfCalibration` fits the point cloud to the HMD while the user holds both arms forward (#112)
 
 ## [8.3.2] - 2026-12-08
 
