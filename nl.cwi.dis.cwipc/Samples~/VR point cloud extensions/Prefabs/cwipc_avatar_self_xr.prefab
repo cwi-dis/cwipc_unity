@@ -95,6 +95,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CalibrationStatusDisplay
   calibration: {fileID: 2370602175319951666}
+  resetView: {fileID: 6292056727319092427}
   hmd: {fileID: 7046183295713798224}
   textOffset: {x: 0, y: -0.15, z: 1}
   characterSize: 0.01
@@ -110,6 +111,7 @@ GameObject:
   - component: {fileID: 1911508270948310340}
   - component: {fileID: 5709969477675118899}
   - component: {fileID: 2370602175319951666}
+  - component: {fileID: 6292056727319092427}
   m_Layer: 0
   m_Name: PointCloudPipeline
   m_TagString: Untagged
@@ -256,6 +258,43 @@ MonoBehaviour:
   residualDistance: 0
   residualAngle: 0
   agreed: 0
+--- !u!114 &6292056727319092427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2391882678302957417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a86d17fb8ba747f197db34c6933b19d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Cwipc::Cwipc.PointCloudResetView
+  selfCalibration: {fileID: 2370602175319951666}
+  hmd: {fileID: 7046183295713798224}
+  captureSetup:
+    cameraCount: 4
+    targetPositionInCapture: {x: 0, y: 0, z: 0}
+    primaryCameraPositionInCapture: {x: 0, y: 0, z: 0}
+  rules:
+    factStaleAfterSeconds: 1
+    targetToleranceMetres: 0.15
+    facingToleranceDegrees: 20
+    wayOutAfterStandingStillSeconds: 10
+    giveUpAfterSeconds: 120
+  assumeHmdTrackedWithoutXrDevice: 1
+  beginResetViewOnStart: 1
+  writeStats: 1
+  stageChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  ended:
+    m_PersistentCalls:
+      m_Calls: []
+  resetViewRunning: 0
+  stage: 0
+  instructionId: 0
+  ending: 0
 --- !u!1 &2942035106827000202
 GameObject:
   m_ObjectHideFlags: 0
