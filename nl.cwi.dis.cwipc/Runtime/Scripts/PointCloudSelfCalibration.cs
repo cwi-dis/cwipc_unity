@@ -140,7 +140,7 @@ namespace Cwipc
             if (lastStatus == SampleStatus.Used)
             {
                 fit.Add(sample);
-                Estimate = fit.Estimate();
+                Estimate = fit.Estimate(agreed);
                 if (Estimate.HasValue)
                 {
                     var e = Estimate.Value;
