@@ -61,8 +61,6 @@ namespace Cwipc
         StandStillWithArmsForward,
         WalkToTarget,
         TurnTowardsCamera,
-        /// <summary>A fact the stage needs has gone stale: wait quietly, don't nag.</summary>
-        WaitingForParticipant,
         Done,
     }
 
@@ -70,14 +68,18 @@ namespace Cwipc
     {
         public InstructionKind kind;
         public InstructionId id;
+        /// <summary>A fact the stage needs has gone stale: the instruction stays, but the computer is waiting
+        /// quietly for the participant to come back into view (or for the HMD to be tracked again). Don't nag.</summary>
+        public bool waiting;
 
         public Instruction(InstructionKind kind, InstructionId id)
         {
             this.kind = kind;
             this.id = id;
+            waiting = false;
         }
 
-        public override string ToString() => $"{kind}/{id}";
+        public override string ToString() => waiting ? $"{kind}/{id}/waiting" : $"{kind}/{id}";
     }
 
     /// <summary>The capture setup, as far as the reset view needs it. Capture coordinates.</summary>
@@ -150,7 +152,7 @@ namespace Cwipc
             return ResetViewStage.CalibratedButNotAtTarget;
         }
 
-        /// <summary>What the stage asks of the participant; "waiting" if a fact the stage depends on has gone stale.</summary>
+        /// <summary>What the stage asks of the participant, marked "waiting" if a fact the stage depends on has gone stale.</summary>
         public Instruction InstructionFor(ResetViewStage stage, ResetViewKnowledge k)
         {
             Instruction instruction;
@@ -179,7 +181,7 @@ namespace Cwipc
             // the HMD and the fit, so not being seen in the point cloud doesn't matter there.
             bool stale = k.hmdTracked.state == FactState.Stale ||
                 (needsSeen && k.participantSeenInCapture.state == FactState.Stale);
-            if (stale) instruction.id = InstructionId.WaitingForParticipant;
+            instruction.waiting = stale;
             return instruction;
         }
 

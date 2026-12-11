@@ -89,7 +89,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2189920386098184604}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cdc4e440b139a4510a17d63a2ae29d77, type: 3}
   m_Name: 
@@ -339,12 +339,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Cwipc::Cwipc.PointCloudCalibrationWorld
   hmdCamera: {fileID: 7046183295713798229}
+  resetView: {fileID: 6292056727319092427}
   calibrationLayerName: Calibration
   calibrationWorldRoot: {fileID: 0}
+  worldRadiusMetres: 3
+  wallHeightMetres: 1.1
   floorRadiusMetres: 2
   floorRingSpacingMetres: 0.5
   floorLineWidthMetres: 0.01
-  floorColor: {r: 0.6, g: 0.8, b: 1, a: 0.8}
+  panelSizeMetres: {x: 1.6, y: 0.45}
+  panelHeightMetres: 0.8
+  panelCharacterSize: 0.03
+  followAngleDegrees: 30
+  followDelaySeconds: 1
+  followSpeedDegreesPerSecond: 120
+  panelFallbackDistanceMetres: 2.5
+  unhappyColor: {r: 0.25, g: 0.35, b: 0.6, a: 1}
+  happyColor: {r: 1, g: 0.8, b: 0.3, a: 1}
+  colorChangeSeconds: 0.5
+  doneMomentSeconds: 2
 --- !u!1 &2942035106827000202
 GameObject:
   m_ObjectHideFlags: 0

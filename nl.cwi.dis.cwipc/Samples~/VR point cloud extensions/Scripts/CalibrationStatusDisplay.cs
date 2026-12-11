@@ -96,7 +96,7 @@ public class CalibrationStatusDisplay : MonoBehaviour
             return resetView.Ending == ResetViewEnding.None ? "reset view: not running\n" : $"reset view: ended, {resetView.Ending}\n";
         }
         string s = $"RESET VIEW {resetView.Phase}: {resetView.Stage}\n";
-        s += $"> {InstructionText(resetView.Instruction.id)}  [{resetView.Instruction.kind}]\n";
+        s += $"> {ResetViewWording.InstructionText(resetView.Instruction.id).Replace("\n", " ")}  [{resetView.Instruction.kind}]\n";
         ResetViewKnowledge k = resetView.Knowledge;
         s += $"hmd {k.hmdTracked}  seen {k.participantSeenInCapture}  forward {k.bodyForwardDetected}  fit {k.calibrationFitAgreed}  still {k.participantStandingStill}\n";
         if (k.CalibrationFitUsable)
@@ -104,20 +104,5 @@ public class CalibrationStatusDisplay : MonoBehaviour
             s += $"to target {k.horizontalDistanceToTargetMetres * 100:F0} cm  facing off by {k.facingErrorDegrees:F0} deg\n";
         }
         return s;
-    }
-
-    static string InstructionText(InstructionId id)
-    {
-        switch (id)
-        {
-            case InstructionId.PutOnHmd: return "Put on the headset";
-            case InstructionId.StepIntoCaptureArea: return "Step in front of the camera(s)";
-            case InstructionId.StandStillWithArmsForward: return "Stand still, both arms forward";
-            case InstructionId.WalkToTarget: return "Walk to the target";
-            case InstructionId.TurnTowardsCamera: return "Turn towards the camera";
-            case InstructionId.WaitingForParticipant: return "(waiting)";
-            case InstructionId.Done: return "Done";
-            default: return id.ToString();
-        }
     }
 }

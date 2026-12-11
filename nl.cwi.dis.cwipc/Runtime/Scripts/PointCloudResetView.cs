@@ -204,7 +204,7 @@ namespace Cwipc
 #if !VRT_WITHOUT_STATS
             if (!writeStats) return;
             ResetViewKnowledge k = Knowledge;
-            string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, ending={ending}, " +
+            string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, waiting={Instruction.waiting}, ending={ending}, " +
                 $"hmd_tracked={k.hmdTracked}, seen={k.participantSeenInCapture}, body_forward={k.bodyForwardDetected}, " +
                 $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, " +
                 $"seconds={Statistics.Num(Time.time - resetViewBeginTime, 1)}";

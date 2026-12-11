@@ -102,7 +102,8 @@ namespace Cwipc.Tests
             ResetViewStage stage = rules.Stage(k, FourCameras);
             Assert.AreEqual(ResetViewStage.SeenButNotCalibrated, stage);
             Instruction instruction = rules.InstructionFor(stage, k);
-            Assert.AreEqual(InstructionId.WaitingForParticipant, instruction.id);
+            Assert.AreEqual(InstructionId.StandStillWithArmsForward, instruction.id);
+            Assert.IsTrue(instruction.waiting);
             Assert.AreEqual(InstructionKind.HelpComputerLearn, instruction.kind);
         }
 
@@ -115,7 +116,9 @@ namespace Cwipc.Tests
             k.participantSeenInCapture.UpdateStaleness(Now + 5, rules.factStaleAfterSeconds);
             ResetViewStage stage = rules.Stage(k, FourCameras);
             Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, stage);
-            Assert.AreEqual(InstructionId.WalkToTarget, rules.InstructionFor(stage, k).id);
+            Instruction instruction = rules.InstructionFor(stage, k);
+            Assert.AreEqual(InstructionId.WalkToTarget, instruction.id);
+            Assert.IsFalse(instruction.waiting);
         }
 
         [Test]
@@ -126,7 +129,9 @@ namespace Cwipc.Tests
             k.hmdTracked.UpdateStaleness(Now + 5, rules.factStaleAfterSeconds);
             ResetViewStage stage = rules.Stage(k, FourCameras);
             Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, stage);
-            Assert.AreEqual(InstructionId.WaitingForParticipant, rules.InstructionFor(stage, k).id);
+            Instruction waitingInstruction = rules.InstructionFor(stage, k);
+            Assert.AreEqual(InstructionId.WalkToTarget, waitingInstruction.id);
+            Assert.IsTrue(waitingInstruction.waiting);
         }
 
         [Test]
