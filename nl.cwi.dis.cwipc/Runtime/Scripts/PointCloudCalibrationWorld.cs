@@ -85,7 +85,7 @@ namespace Cwipc
         readonly List<LineRenderer> floorLines = new List<LineRenderer>();
         readonly List<Material> materials = new List<Material>();
         Material lineMaterial, wallMaterial, panelMaterial, cameraMaterial;
-        Transform camerasRoot;
+        Transform camerasRoot, floorRoot;
         int shownCameraSetupKey = -1;
         Transform panel;
         Transform panelBackground;
@@ -198,6 +198,11 @@ namespace Cwipc
             happiness = deltaTime > 0 ? Mathf.MoveTowards(happiness, target, step * Mathf.Max(1, Mathf.Abs(target - happiness))) : target;
             ApplyColors(happiness / (ResetViewWording.HappinessLevels - 1));
             UpdateCameraMarkers();
+            // The floor circles (around the target) and the cameras are in capture coordinates: only once the fit is
+            // usable do they stand where they really are. Before that they would mislead, so they aren't shown.
+            bool placed = resetView == null || resetView.Knowledge.CalibrationFitUsable;
+            if (floorRoot != null && floorRoot.gameObject.activeSelf != placed) floorRoot.gameObject.SetActive(placed);
+            if (camerasRoot != null && camerasRoot.gameObject.activeSelf != placed) camerasRoot.gameObject.SetActive(placed);
             UpdatePanelText();
             UpdatePanelPosition(deltaTime);
         }
@@ -397,6 +402,7 @@ namespace Cwipc
         {
             var floor = new GameObject("Floor");
             floor.transform.SetParent(calibrationWorldRoot, false);
+            floorRoot = floor.transform;
             const int segments = 72;
             for (float radius = floorRingSpacingMetres; radius <= floorRadiusMetres + 0.001f; radius += floorRingSpacingMetres)
             {
