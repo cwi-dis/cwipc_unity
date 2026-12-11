@@ -33,6 +33,8 @@ namespace Cwipc
         public ResetViewRules rules = new ResetViewRules();
         [Tooltip("Without an XR head device (desktop, simulator) count the HMD as tracked")]
         public bool assumeHmdTrackedWithoutXrDevice = true;
+        [Tooltip("Without tracked controllers, good enough needs no confirmation (it can't be given)")]
+        public bool confirmWithoutControllers = true;
         [Tooltip("Begin a reset view at Start (until the triggers are wired)")]
         public bool beginResetViewOnStart = false;
         [Tooltip("Write a stats record when a reset view begins, changes stage or ends")]
@@ -54,6 +56,8 @@ namespace Cwipc
         float resetViewBeginTime;
         bool captureSetupRead;
         float lastProcessedBodyTime = -1;
+        ArmsPoseKind armsPose;
+        bool controllersTracked;
 
         /// <summary>A reset view is in progress.</summary>
         public bool ResetViewRunning => resetViewRunning;
@@ -91,10 +95,13 @@ namespace Cwipc
             stageChanged.Invoke(stage);
         }
 
-        /// <summary>Way out: the participant says "this is as good as I can do". Only in guidance.</summary>
+        /// <summary>Way out: the participant says "this is as good as I can do". In guidance and confirmation.</summary>
         public void AcceptCurrentPosition()
         {
-            if (resetViewRunning && Phase == ResetViewPhase.Guidance) EndResetView(ResetViewEnding.WayOutParticipantAccepted);
+            if (resetViewRunning && (Phase == ResetViewPhase.Guidance || Phase == ResetViewPhase.Confirmation))
+            {
+                EndResetView(ResetViewEnding.WayOutParticipantAccepted);
+            }
         }
 
         /// <summary>The participant gives up. Possible at any stage.</summary>
@@ -119,13 +126,26 @@ namespace Cwipc
             ResetViewStage newStage = rules.Stage(Knowledge, captureSetup);
             Instruction = rules.InstructionFor(newStage, Knowledge);
             instructionId = Instruction.id;
+            if (newStage == ResetViewStage.GoodEnough && stage != ResetViewStage.GoodEnough)
+            {
+                // A new confirmation stage: the arms have to be seen up (looking at the hands) before lowering counts.
+                Knowledge.armsRaisedDuringConfirmation = false;
+            }
+            if (newStage == ResetViewStage.GoodEnough && armsPose == ArmsPoseKind.NotLowered)
+            {
+                Knowledge.armsRaisedDuringConfirmation = true;
+            }
             if (newStage != stage)
             {
                 stage = newStage;
                 WriteStats("stage");
                 stageChanged.Invoke(stage);
             }
-            if (stage == ResetViewStage.GoodEnough) EndResetView(ResetViewEnding.ReachedGoodEnough);
+            if (stage == ResetViewStage.GoodEnough &&
+                (rules.IsConfirmed(Knowledge, now) || (confirmWithoutControllers && !controllersTracked)))
+            {
+                EndResetView(ResetViewEnding.ReachedGoodEnough);
+            }
             else if (rules.IsWayOutStoodStill(stage, Knowledge, now)) EndResetView(ResetViewEnding.WayOutStoodStill);
             else if (rules.ShouldGiveUp(Knowledge, resetViewBeginTime, now)) EndResetView(ResetViewEnding.ComputerGaveUp);
         }
@@ -183,9 +203,37 @@ namespace Cwipc
                     k.participantStandingStill.Forget();
                 }
             }
+            armsPose = MeasureArms();
+            if (armsPose == ArmsPoseKind.Lowered)
+            {
+                if (k.armsLowered.state != FactState.Known) k.armsLoweredSinceTime = now;
+                k.armsLowered.Confirm(now);
+            }
+            else if (armsPose == ArmsPoseKind.NotLowered)
+            {
+                k.armsLowered.Forget();
+            }
             k.UpdateStaleness(now, rules.factStaleAfterSeconds);
 
             if (k.CalibrationFitUsable) UpdateGuidanceValues(k);
+        }
+
+        /// <summary>The arms, from the HMD and both controllers (all in tracking space). Unknown if one isn't tracked.</summary>
+        ArmsPoseKind MeasureArms()
+        {
+            controllersTracked = TryTrackedPosition(XRNode.LeftHand, out Vector3 left) &
+                TryTrackedPosition(XRNode.RightHand, out Vector3 right);
+            if (!controllersTracked || !TryTrackedPosition(XRNode.Head, out Vector3 head)) return ArmsPoseKind.Unknown;
+            return rules.ClassifyArms(head, left, right);
+        }
+
+        static bool TryTrackedPosition(XRNode node, out Vector3 position)
+        {
+            position = Vector3.zero;
+            InputDevice device = InputDevices.GetDeviceAtXRNode(node);
+            if (!device.isValid) return false;
+            if (!device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked) return false;
+            return device.TryGetFeatureValue(CommonUsages.devicePosition, out position);
         }
 
         bool IsHmdTracked()
@@ -231,7 +279,7 @@ namespace Cwipc
             ResetViewKnowledge k = Knowledge;
             string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, waiting={Instruction.waiting}, ending={ending}, " +
                 $"hmd_tracked={k.hmdTracked}, seen={k.participantSeenInCapture}, body_forward={k.bodyForwardDetected}, " +
-                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, " +
+                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, arms_lowered={k.armsLowered}, " +
                 $"seconds={Statistics.Num(Time.time - resetViewBeginTime, 1)}";
             if (k.CalibrationFitUsable)
             {

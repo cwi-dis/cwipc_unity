@@ -94,6 +94,13 @@ namespace Cwipc
         /// <summary>The fit can be used for guidance: agreed now, or agreed earlier and not contradicted since.</summary>
         public bool CalibrationFitUsable => calibrationFitAgreed.HeldAtSomePoint;
 
+        /// <summary>The arms hang down beside the body (from HMD and controllers, ArmsPose).</summary>
+        public Fact armsLowered;
+        /// <summary>Since when armsLowered has been Known.</summary>
+        public float armsLoweredSinceTime;
+        /// <summary>In the current confirmation stage the arms were seen not lowered (looking at the hands).</summary>
+        public bool armsRaisedDuringConfirmation;
+
         /// <summary>Forget everything about the participant. The fit is not forgotten (it doesn't depend on the reset view).</summary>
         public void ForgetParticipant()
         {
@@ -101,6 +108,8 @@ namespace Cwipc
             participantSeenInCapture.Forget();
             bodyForwardDetected.Forget();
             participantStandingStill.Forget();
+            armsLowered.Forget();
+            armsRaisedDuringConfirmation = false;
         }
 
         public void UpdateStaleness(float now, float staleAfterSeconds)
@@ -108,6 +117,7 @@ namespace Cwipc
             hmdTracked.UpdateStaleness(now, staleAfterSeconds);
             participantSeenInCapture.UpdateStaleness(now, staleAfterSeconds);
             bodyForwardDetected.UpdateStaleness(now, staleAfterSeconds);
+            armsLowered.UpdateStaleness(now, staleAfterSeconds);
         }
     }
 }

@@ -155,5 +155,33 @@ namespace Cwipc.Tests
             Assert.IsFalse(rules.ShouldGiveUp(k, Now, Now + rules.giveUpAfterSeconds - 1));
             Assert.IsTrue(rules.ShouldGiveUp(k, Now, Now + rules.giveUpAfterSeconds));
         }
+
+        [Test]
+        public void GoodEnoughIsConfirmation()
+        {
+            Assert.AreEqual(ResetViewPhase.Confirmation, ResetViewRules.PhaseOf(ResetViewStage.GoodEnough));
+            var rules = new ResetViewRules();
+            Instruction i = rules.InstructionFor(ResetViewStage.GoodEnough, Knowledge(fit: true));
+            Assert.AreEqual(InstructionId.CheckHandsThenLowerArms, i.id);
+            Assert.AreEqual(InstructionKind.ParticipantConfirms, i.kind);
+        }
+
+        [Test]
+        public void ConfirmationNeedsArmsUpFirstThenLoweredLongEnough()
+        {
+            var rules = new ResetViewRules { confirmArmsLoweredSeconds = 1f };
+            var k = Knowledge(fit: true);
+            // Arrived with the arms down: not a confirmation.
+            k.armsLowered.Confirm(10f);
+            k.armsLoweredSinceTime = 8f;
+            Assert.IsFalse(rules.IsConfirmed(k, 10f));
+            // Looked at the hands, then lowered them: only after the hold time.
+            k.armsRaisedDuringConfirmation = true;
+            k.armsLoweredSinceTime = 9.5f;
+            Assert.IsFalse(rules.IsConfirmed(k, 10f));
+            Assert.IsTrue(rules.IsConfirmed(k, 10.6f));
+            k.armsLowered.Forget();
+            Assert.IsFalse(rules.IsConfirmed(k, 11f));
+        }
     }
 }

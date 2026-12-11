@@ -19,6 +19,8 @@ namespace Cwipc
                 case InstructionId.StandStillWithArmsForward: return "Stand still,\nhold both arms forward";
                 case InstructionId.WalkToTarget: return "Walk to the centre\nof the circles";
                 case InstructionId.TurnTowardsCamera: return "Turn towards the camera";
+                case InstructionId.CheckHandsThenLowerArms:
+                    return "Look at your hands:\nare the controllers in them?\n<size=32>Yes: lower your arms.\nNo: hold both arms forward for a while.</size>";
                 case InstructionId.Done: return "Done!";
                 default: return id.ToString();
             }

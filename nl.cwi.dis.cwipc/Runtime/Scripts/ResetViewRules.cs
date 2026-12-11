@@ -3,13 +3,16 @@ using UnityEngine;
 
 namespace Cwipc
 {
-    /// <summary>The two phases of a reset view (#110), plus Ended.</summary>
+    /// <summary>The three phases of a reset view (#110), plus Ended.</summary>
     public enum ResetViewPhase
     {
         /// <summary>The participant helps the computer find out where they are and how capture relates to the HMD.</summary>
         Discovery,
         /// <summary>The computer guides the participant to a good enough capture position.</summary>
         Guidance,
+        /// <summary>Good enough for the computer: the participant checks the result (hands and controllers
+        /// line up) and confirms by lowering their arms (#110 addition of 2026-12-11).</summary>
+        Confirmation,
         Ended,
     }
 
@@ -23,6 +26,7 @@ namespace Cwipc
         // Guidance
         CalibratedButNotAtTarget,
         AtTargetFacingWrongWay,
+        // Confirmation
         GoodEnough,
     }
 
@@ -31,7 +35,7 @@ namespace Cwipc
     {
         /// <summary>Not ended (yet).</summary>
         None,
-        /// <summary>The "good enough" criterion was met.</summary>
+        /// <summary>The "good enough" criterion was met, and the participant confirmed it.</summary>
         ReachedGoodEnough,
         /// <summary>Way out: the participant stood still for a while during guidance.</summary>
         WayOutStoodStill,
@@ -50,6 +54,8 @@ namespace Cwipc
         HelpComputerLearn,
         /// <summary>Guidance: go somewhere, or turn.</summary>
         MoveParticipant,
+        /// <summary>Confirmation: check the result, and say so.</summary>
+        ParticipantConfirms,
         Done,
     }
 
@@ -61,6 +67,7 @@ namespace Cwipc
         StandStillWithArmsForward,
         WalkToTarget,
         TurnTowardsCamera,
+        CheckHandsThenLowerArms,
         Done,
     }
 
@@ -121,6 +128,16 @@ namespace Cwipc
         [Tooltip("The computer gives up after this long")]
         public float giveUpAfterSeconds = 120f;
 
+        [Header("Confirmation: arms lowered")]
+        [Tooltip("Both hands at least this far below the HMD")]
+        public float armsLoweredMinDropMetres = 0.5f;
+        [Tooltip("The plane through HMD and both hands at most this far from vertical")]
+        public float armsLoweredMaxPlaneTiltDegrees = 25f;
+        [Tooltip("Hands closer together than this give no plane: no decision")]
+        public float armsLoweredMinHandDistanceMetres = 0.15f;
+        [Tooltip("The arms have to stay lowered this long to confirm")]
+        public float confirmArmsLoweredSeconds = 1f;
+
         public static ResetViewPhase PhaseOf(ResetViewStage stage)
         {
             switch (stage)
@@ -129,10 +146,15 @@ namespace Cwipc
                 case ResetViewStage.ParticipantNotSeen:
                 case ResetViewStage.SeenButNotCalibrated:
                     return ResetViewPhase.Discovery;
+                case ResetViewStage.GoodEnough:
+                    return ResetViewPhase.Confirmation;
                 default:
                     return ResetViewPhase.Guidance;
             }
         }
+
+        public ArmsPoseKind ClassifyArms(Vector3 hmd, Vector3 leftHand, Vector3 rightHand) =>
+            ArmsPose.Classify(hmd, leftHand, rightHand, armsLoweredMinDropMetres, armsLoweredMaxPlaneTiltDegrees, armsLoweredMinHandDistanceMetres);
 
         bool IsAtTarget(ResetViewKnowledge k) => k.horizontalDistanceToTargetMetres <= targetToleranceMetres;
 
@@ -178,6 +200,9 @@ namespace Cwipc
                 case ResetViewStage.AtTargetFacingWrongWay:
                     instruction = new Instruction(InstructionKind.MoveParticipant, InstructionId.TurnTowardsCamera);
                     break;
+                case ResetViewStage.GoodEnough:
+                    instruction = new Instruction(InstructionKind.ParticipantConfirms, InstructionId.CheckHandsThenLowerArms);
+                    break;
                 default:
                     return new Instruction(InstructionKind.Done, InstructionId.Done);
             }
@@ -196,6 +221,18 @@ namespace Cwipc
         public virtual bool IsGoodEnough(ResetViewKnowledge k, CaptureSetup s)
         {
             return k.CalibrationFitUsable && IsAtTarget(k) && IsFacingRightWay(k, s);
+        }
+
+        /// <summary>
+        /// The participant confirmed: in the confirmation stage they first had their arms not lowered (to look at their
+        /// hands), then lowered them and kept them down long enough. Raising first matters: participants usually
+        /// arrive with their arms down, and that shouldn't count as a confirmation.
+        /// </summary>
+        public virtual bool IsConfirmed(ResetViewKnowledge k, float now)
+        {
+            return k.armsRaisedDuringConfirmation &&
+                k.armsLowered.state == FactState.Known &&
+                now - k.armsLoweredSinceTime >= confirmArmsLoweredSeconds;
         }
 
         /// <summary>Way out: in guidance, the participant has been standing still long enough.</summary>
