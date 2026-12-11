@@ -231,7 +231,10 @@ namespace Cwipc
                 pcMatrix = pcMatrix * Matrix4x4.Scale(new Vector3(1, 1, -1));
             }
             block.SetMatrix("_Transform", pcMatrix);
-            Graphics.DrawProcedural(material, new Bounds(transform.position, Vector3.one * 2), MeshTopology.Points, pointCount, 1, null, block);
+            // Draw on our own layer, so cameras can include or exclude point clouds with their culling mask.
+            // Shadow casting and receiving are the defaults of the shorter overload used before.
+            Graphics.DrawProcedural(material, new Bounds(transform.position, Vector3.one * 2), MeshTopology.Points, pointCount, 1, null, block,
+                UnityEngine.Rendering.ShadowCastingMode.On, true, gameObject.layer);
 #if !VRT_WITHOUT_STATS
             stats.statsUpdate(pointCount, pointSize, preparer.currentTimestamp, preparer.getQueueDuration(), fresh);
 #endif
