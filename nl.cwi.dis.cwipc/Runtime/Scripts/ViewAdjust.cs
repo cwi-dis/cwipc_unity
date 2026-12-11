@@ -20,7 +20,7 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
     [Tooltip("Toplevel object of this player, usually the XROrigin, for resetting origin")]
     [SerializeField] GameObject player;
 
-    [Tooltip("Point cloud pipeline GameObject")]
+    [Tooltip("Point cloud pipeline GameObject, for the old point cloud alignment. Deprecated: use pointCloudResetView (cwi-dis/cwipc_unity#116)")]
     [SerializeField] GameObject pointCloudGO;
 
     [Tooltip("GameObject that follows center of gravity of the captured pointcloud")]
@@ -86,6 +86,8 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
 
     [Tooltip("Debug output")]
     [SerializeField] bool debug = false;
+
+    bool warnedAboutOldAlignment = false;
 
     // Start is called before the first frame update
     void Start()
@@ -277,6 +279,17 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
         float startOffsetRotationY = cameraOffset.transform.localEulerAngles.y;
         IPointCloudPositionProvider pointCloudPipeline = null;
         if (pointCloudGO != null) pointCloudPipeline = pointCloudGO.GetComponentInChildren<IPointCloudPositionProvider>();
+        if (pointCloudPipeline != null && !warnedAboutOldAlignment)
+        {
+            // Deprecated (cwi-dis/cwipc_unity#116, to be removed once cwi-dis/VR2Gather#482 is done).
+            warnedAboutOldAlignment = true;
+            Debug.LogWarning($"{Name()}: the old point cloud alignment is deprecated and will be removed: add a PointCloudResetView " +
+                "(see the cwipc_avatar_self_xr sample), set ViewAdjust.pointCloudResetView and wire its 'ended' event to " +
+                "ViewAdjust.PointCloudResetViewEnded (cwi-dis/cwipc_unity#116)");
+#if !VRT_WITHOUT_STATS
+            Statistics.Output(Name(), "deprecated=point_cloud_alignment");
+#endif
+        }
 
         if (teleportToOrigin)
         {
