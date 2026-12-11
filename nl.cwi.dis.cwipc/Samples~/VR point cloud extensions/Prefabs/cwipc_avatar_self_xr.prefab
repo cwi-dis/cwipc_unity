@@ -241,6 +241,8 @@ MonoBehaviour:
   stillDistance: 0.03
   stillAngle: 3
   stillTime: 0.5
+  forwardStableAngle: 10
+  forwardStableTime: 0.5
   maxPitch: 60
   writeStats: 1
   fit:
@@ -345,7 +347,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &6006495613429191902
 Transform:
   m_ObjectHideFlags: 0
@@ -681,6 +683,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2942035106827000207}
     m_Modifications:
+    - target: {fileID: 2810824659803771852, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+      propertyPath: near clip plane
+      value: 0.2
+      objectReference: {fileID: 0}
     - target: {fileID: 4860176228497449858, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
       propertyPath: m_IsActive
       value: 0

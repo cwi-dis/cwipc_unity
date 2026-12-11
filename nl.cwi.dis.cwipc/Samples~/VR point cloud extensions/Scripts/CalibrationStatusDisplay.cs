@@ -36,6 +36,9 @@ public class CalibrationStatusDisplay : MonoBehaviour
             text.fontSize = 48;
             text.characterSize = characterSize;
             text.color = Color.white;
+            // Always on top: a point cloud being calibrated is always exactly between the eyes and the text.
+            // The legacy text shader takes its depth test from this property.
+            go.GetComponent<MeshRenderer>().material.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
         }
         if (text != null) text.gameObject.SetActive(true);
     }
