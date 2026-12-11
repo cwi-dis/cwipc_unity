@@ -183,5 +183,44 @@ namespace Cwipc.Tests
             k.armsLowered.Forget();
             Assert.IsFalse(rules.IsConfirmed(k, 11f));
         }
+
+        [Test]
+        public void TargetHasHysteresis()
+        {
+            var rules = new ResetViewRules { targetToleranceMetres = 0.15f, targetHysteresisMetres = 0.05f };
+            var k = Knowledge(fit: true, distanceMetres: 0.17f);
+            // Not reached yet at 17 cm, but once there it takes more than 20 cm to leave.
+            Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, rules.Stage(k, FourCameras, ResetViewStage.CalibratedButNotAtTarget));
+            Assert.AreEqual(ResetViewStage.GoodEnough, rules.Stage(k, FourCameras, ResetViewStage.GoodEnough));
+            k.horizontalDistanceToTargetMetres = 0.21f;
+            Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, rules.Stage(k, FourCameras, ResetViewStage.GoodEnough));
+        }
+
+        [Test]
+        public void FacingHasHysteresis()
+        {
+            var rules = new ResetViewRules { facingToleranceDegrees = 20f, facingHysteresisDegrees = 10f };
+            var k = Knowledge(fit: true, distanceMetres: 0.05f, facingErrorDegrees: 25f);
+            Assert.AreEqual(ResetViewStage.AtTargetFacingWrongWay, rules.Stage(k, OneCamera, ResetViewStage.AtTargetFacingWrongWay));
+            Assert.AreEqual(ResetViewStage.GoodEnough, rules.Stage(k, OneCamera, ResetViewStage.GoodEnough));
+            k.facingErrorDegrees = 31f;
+            Assert.AreEqual(ResetViewStage.AtTargetFacingWrongWay, rules.Stage(k, OneCamera, ResetViewStage.GoodEnough));
+        }
+
+        [Test]
+        public void TurningHintAfterAWhileWithoutForward()
+        {
+            var rules = new ResetViewRules { turnHintAfterSeconds = 8f };
+            var k = Knowledge(seen: true);
+            const float stageBegan = 100f;
+            Assert.AreEqual(InstructionId.StandStillWithArmsForward,
+                rules.InstructionFor(ResetViewStage.SeenButNotCalibrated, k, stageBegan + 7f, stageBegan).id);
+            Assert.AreEqual(InstructionId.KeepArmsForwardAndTurnSlowly,
+                rules.InstructionFor(ResetViewStage.SeenButNotCalibrated, k, stageBegan + 8f, stageBegan).id);
+            // A forward seen recently: back to standing still.
+            k.bodyForwardDetected.Confirm(stageBegan + 7.5f);
+            Assert.AreEqual(InstructionId.StandStillWithArmsForward,
+                rules.InstructionFor(ResetViewStage.SeenButNotCalibrated, k, stageBegan + 9f, stageBegan).id);
+        }
     }
 }

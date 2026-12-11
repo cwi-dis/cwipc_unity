@@ -65,6 +65,8 @@ namespace Cwipc
         PutOnHmd,
         StepIntoCaptureArea,
         StandStillWithArmsForward,
+        /// <summary>Arms forward, but no forward detected for a while: probably the back is to the camera.</summary>
+        KeepArmsForwardAndTurnSlowly,
         WalkToTarget,
         TurnTowardsCamera,
         CheckHandsThenLowerArms,
@@ -118,8 +120,14 @@ namespace Cwipc
         public float factStaleAfterSeconds = 1f;
         [Tooltip("At the target when the horizontal distance to it is less than this")]
         public float targetToleranceMetres = 0.15f;
+        [Tooltip("Once at the target, the participant only leaves it beyond targetToleranceMetres plus this (no flipping at the edge)")]
+        public float targetHysteresisMetres = 0.05f;
         [Tooltip("Facing the camera (one camera only) when off by less than this")]
         public float facingToleranceDegrees = 20f;
+        [Tooltip("Once facing the camera, only facing away beyond facingToleranceDegrees plus this counts")]
+        public float facingHysteresisDegrees = 10f;
+        [Tooltip("In discovery, without a detected body forward for this long, ask the participant to turn slowly")]
+        public float turnHintAfterSeconds = 8f;
         // To revisit (Jack, 2026-12-11): in the old calibration (ViewAdjust) "stand still for 5 seconds" was already
         // excruciatingly difficult for participants. Both this way out and ending as soon as GoodEnough is reached
         // (no hold time) need another look once we have live experience.
@@ -156,16 +164,21 @@ namespace Cwipc
         public ArmsPoseKind ClassifyArms(Vector3 hmd, Vector3 leftHand, Vector3 rightHand) =>
             ArmsPose.Classify(hmd, leftHand, rightHand, armsLoweredMinDropMetres, armsLoweredMaxPlaneTiltDegrees, armsLoweredMinHandDistanceMetres);
 
-        bool IsAtTarget(ResetViewKnowledge k) => k.horizontalDistanceToTargetMetres <= targetToleranceMetres;
+        static bool WasAtTarget(ResetViewStage previous) =>
+            previous == ResetViewStage.AtTargetFacingWrongWay || previous == ResetViewStage.GoodEnough;
 
-        bool IsFacingRightWay(ResetViewKnowledge k, CaptureSetup s) =>
-            s.cameraCount != 1 || k.facingErrorDegrees <= facingToleranceDegrees;
+        bool IsAtTarget(ResetViewKnowledge k, bool wasAtTarget) =>
+            k.horizontalDistanceToTargetMetres <= targetToleranceMetres + (wasAtTarget ? targetHysteresisMetres : 0);
+
+        bool IsFacingRightWay(ResetViewKnowledge k, CaptureSetup s, bool wasFacingRightWay) =>
+            s.cameraCount != 1 || k.facingErrorDegrees <= facingToleranceDegrees + (wasFacingRightWay ? facingHysteresisDegrees : 0);
 
         /// <summary>
         /// The stage, from the knowledge. Stale facts count as known here: losing sight of the participant
-        /// doesn't change the stage, it only makes the instruction "waiting".
+        /// doesn't change the stage, it only makes the instruction "waiting". previousStage gives hysteresis:
+        /// leaving the target (or the right facing) takes a little more than reaching it.
         /// </summary>
-        public ResetViewStage Stage(ResetViewKnowledge k, CaptureSetup s)
+        public ResetViewStage Stage(ResetViewKnowledge k, CaptureSetup s, ResetViewStage previousStage = ResetViewStage.HmdNotTracked)
         {
             if (k.hmdTracked.state == FactState.Unknown) return ResetViewStage.HmdNotTracked;
             if (!k.CalibrationFitUsable)
@@ -173,13 +186,16 @@ namespace Cwipc
                 if (!k.participantSeenInCapture.HeldAtSomePoint) return ResetViewStage.ParticipantNotSeen;
                 return ResetViewStage.SeenButNotCalibrated;
             }
-            if (IsGoodEnough(k, s)) return ResetViewStage.GoodEnough;
-            if (IsAtTarget(k) && !IsFacingRightWay(k, s)) return ResetViewStage.AtTargetFacingWrongWay;
+            bool atTarget = IsAtTarget(k, WasAtTarget(previousStage));
+            bool facingRightWay = IsFacingRightWay(k, s, previousStage == ResetViewStage.GoodEnough);
+            if (atTarget && facingRightWay && IsGoodEnough(k, s)) return ResetViewStage.GoodEnough;
+            if (atTarget && !facingRightWay) return ResetViewStage.AtTargetFacingWrongWay;
             return ResetViewStage.CalibratedButNotAtTarget;
         }
 
-        /// <summary>What the stage asks of the participant, marked "waiting" if a fact the stage depends on has gone stale.</summary>
-        public Instruction InstructionFor(ResetViewStage stage, ResetViewKnowledge k)
+        /// <summary>What the stage asks of the participant, marked "waiting" if a fact the stage depends on has gone stale.
+        /// now and stageSinceTime (when the current stage began) are for the turning hint.</summary>
+        public Instruction InstructionFor(ResetViewStage stage, ResetViewKnowledge k, float now = 0, float stageSinceTime = 0)
         {
             Instruction instruction;
             bool needsSeen = false;
@@ -191,7 +207,8 @@ namespace Cwipc
                     instruction = new Instruction(InstructionKind.HelpComputerLearn, InstructionId.StepIntoCaptureArea);
                     break;
                 case ResetViewStage.SeenButNotCalibrated:
-                    instruction = new Instruction(InstructionKind.HelpComputerLearn, InstructionId.StandStillWithArmsForward);
+                    instruction = new Instruction(InstructionKind.HelpComputerLearn,
+                        ShouldHintTurning(k, now, stageSinceTime) ? InstructionId.KeepArmsForwardAndTurnSlowly : InstructionId.StandStillWithArmsForward);
                     needsSeen = true;
                     break;
                 case ResetViewStage.CalibratedButNotAtTarget:
@@ -215,12 +232,24 @@ namespace Cwipc
         }
 
         /// <summary>
-        /// The "good enough" criterion of #110. For now: at the target, and with one camera facing it.
-        /// The tile balance with several cameras comes later.
+        /// The turning hint (#110 addition of 2026-12-11): in "seen, not calibrated", no body forward was detected for
+        /// turnHintAfterSeconds (since the stage began, or since the last forward). Probably the participant's back is
+        /// to the camera; which way to turn can't be said, the orientation is what isn't known yet.
+        /// </summary>
+        public bool ShouldHintTurning(ResetViewKnowledge k, float now, float stageSinceTime)
+        {
+            float lastProgress = Mathf.Max(stageSinceTime, k.bodyForwardDetected.lastConfirmedTime);
+            return now - lastProgress >= turnHintAfterSeconds;
+        }
+
+        /// <summary>
+        /// The "good enough" criterion of #110, beyond being at the target and (with one camera) facing it, which
+        /// Stage() checks with hysteresis. For now nothing more than a usable fit. The tile balance with several
+        /// cameras comes later.
         /// </summary>
         public virtual bool IsGoodEnough(ResetViewKnowledge k, CaptureSetup s)
         {
-            return k.CalibrationFitUsable && IsAtTarget(k) && IsFacingRightWay(k, s);
+            return k.CalibrationFitUsable;
         }
 
         /// <summary>

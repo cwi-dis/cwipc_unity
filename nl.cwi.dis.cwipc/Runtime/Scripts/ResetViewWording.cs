@@ -17,6 +17,7 @@ namespace Cwipc
                 case InstructionId.PutOnHmd: return "Put on the headset";
                 case InstructionId.StepIntoCaptureArea: return "Step in front of the camera";
                 case InstructionId.StandStillWithArmsForward: return "Stand still,\nhold both arms forward";
+                case InstructionId.KeepArmsForwardAndTurnSlowly: return "Keep your arms forward\nand turn slowly";
                 case InstructionId.WalkToTarget: return "Walk to the centre\nof the circles";
                 case InstructionId.TurnTowardsCamera: return "Turn towards the camera";
                 case InstructionId.CheckHandsThenLowerArms:

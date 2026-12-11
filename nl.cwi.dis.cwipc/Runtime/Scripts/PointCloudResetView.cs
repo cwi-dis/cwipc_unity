@@ -54,6 +54,7 @@ namespace Cwipc
         [SerializeField] ResetViewEnding ending;
 
         float resetViewBeginTime;
+        float stageSinceTime;
         bool captureSetupRead;
         float lastProcessedBodyTime = -1;
         ArmsPoseKind armsPose;
@@ -88,7 +89,8 @@ namespace Cwipc
             if (hmd != null) HmdPoseAtResetViewBegin = new Pose(hmd.position, hmd.rotation);
             UpdateKnowledge(now);
             stage = rules.Stage(Knowledge, captureSetup);
-            Instruction = rules.InstructionFor(stage, Knowledge);
+            stageSinceTime = now;
+            Instruction = rules.InstructionFor(stage, Knowledge, now, stageSinceTime);
             instructionId = Instruction.id;
             WriteStats("begin");
             begun.Invoke();
@@ -123,8 +125,10 @@ namespace Cwipc
             if (!resetViewRunning) return;
             float now = Time.time;
             UpdateKnowledge(now);
-            ResetViewStage newStage = rules.Stage(Knowledge, captureSetup);
-            Instruction = rules.InstructionFor(newStage, Knowledge);
+            ResetViewStage newStage = rules.Stage(Knowledge, captureSetup, stage);
+            if (newStage != stage) stageSinceTime = now;
+            InstructionId previousInstruction = instructionId;
+            Instruction = rules.InstructionFor(newStage, Knowledge, now, stageSinceTime);
             instructionId = Instruction.id;
             if (newStage == ResetViewStage.GoodEnough && stage != ResetViewStage.GoodEnough)
             {
@@ -140,6 +144,11 @@ namespace Cwipc
                 stage = newStage;
                 WriteStats("stage");
                 stageChanged.Invoke(stage);
+            }
+            else if (instructionId != previousInstruction)
+            {
+                // The instruction can change within a stage (the turning hint).
+                WriteStats("instruction");
             }
             if (stage == ResetViewStage.GoodEnough &&
                 (rules.IsConfirmed(Knowledge, now) || (confirmWithoutControllers && !controllersTracked)))
