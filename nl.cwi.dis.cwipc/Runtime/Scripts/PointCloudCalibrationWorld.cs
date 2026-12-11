@@ -174,7 +174,7 @@ namespace Cwipc
         public void LeaveCalibrationWorld()
         {
             if (!InCalibrationWorld || leaving != null) return;
-            bool good = resetView != null && resetView.Ending == ResetViewEnding.ReachedGoodEnough;
+            bool good = resetView != null && ResetViewRules.IsConfirmedEnding(resetView.Ending);
             if (good && doneMomentSeconds > 0) leaving = StartCoroutine(LeaveAfterDoneMoment());
             else LeaveNow();
         }
@@ -273,7 +273,7 @@ namespace Cwipc
             }
             else
             {
-                s = resetView.Ending == ResetViewEnding.ReachedGoodEnough ? ResetViewWording.InstructionText(InstructionId.Done) : "";
+                s = ResetViewRules.IsConfirmedEnding(resetView.Ending) ? ResetViewWording.InstructionText(InstructionId.Done) : "";
             }
             if (panelText.text == s) return;
             panelText.text = s;

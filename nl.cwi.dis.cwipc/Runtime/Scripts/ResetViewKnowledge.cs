@@ -80,7 +80,6 @@ namespace Cwipc
         /// <summary>The participant (the HMD) is standing still. Forgotten as soon as they move.</summary>
         public Fact participantStandingStill;
         /// <summary>Time.time at which the participant started standing still; meaningless while not standing still.</summary>
-        public float participantStandingStillSinceTime;
 
         /// <summary>Where the participant (the HMD) is. Valid only while the fit is usable.</summary>
         public Vector3 participantPositionInCapture;
@@ -93,6 +92,13 @@ namespace Cwipc
 
         /// <summary>The fit can be used for guidance: agreed now, or agreed earlier and not contradicted since.</summary>
         public bool CalibrationFitUsable => calibrationFitAgreed.HeldAtSomePoint;
+
+        /// <summary>Closest horizontal distance to the target so far (for "no progress"; ResetViewRules.UpdateProgress).</summary>
+        public float closestDistanceToTargetMetres = float.PositiveInfinity;
+        /// <summary>When the participant last got closer to the target.</summary>
+        public float lastProgressTime;
+        /// <summary>No progress close to the target: close enough counts as at the target.</summary>
+        public bool closeEnoughAccepted;
 
         /// <summary>The arms hang down beside the body (from HMD and controllers, ArmsPose).</summary>
         public Fact armsLowered;
@@ -110,6 +116,9 @@ namespace Cwipc
             participantStandingStill.Forget();
             armsLowered.Forget();
             armsRaisedDuringConfirmation = false;
+            closestDistanceToTargetMetres = float.PositiveInfinity;
+            lastProgressTime = 0;
+            closeEnoughAccepted = false;
         }
 
         public void UpdateStaleness(float now, float staleAfterSeconds)

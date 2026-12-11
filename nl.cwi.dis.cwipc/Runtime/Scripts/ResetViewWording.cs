@@ -36,7 +36,7 @@ namespace Cwipc
         /// </summary>
         public static int Happiness(ResetViewStage stage, bool resetViewRunning, ResetViewEnding ending)
         {
-            if (!resetViewRunning) return ending == ResetViewEnding.ReachedGoodEnough ? 4 : 0;
+            if (!resetViewRunning) return ResetViewRules.IsConfirmedEnding(ending) ? 4 : 0;
             switch (stage)
             {
                 case ResetViewStage.HmdNotTracked:

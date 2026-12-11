@@ -125,6 +125,11 @@ namespace Cwipc
             if (!resetViewRunning) return;
             float now = Time.time;
             UpdateKnowledge(now);
+            if (Knowledge.CalibrationFitUsable)
+            {
+                rules.UpdateProgress(Knowledge, now);
+                if (rules.ShouldAcceptCloseEnough(stage, Knowledge, now)) Knowledge.closeEnoughAccepted = true;
+            }
             ResetViewStage newStage = rules.Stage(Knowledge, captureSetup, stage);
             if (newStage != stage) stageSinceTime = now;
             InstructionId previousInstruction = instructionId;
@@ -153,9 +158,8 @@ namespace Cwipc
             if (stage == ResetViewStage.GoodEnough &&
                 (rules.IsConfirmed(Knowledge, now) || (confirmWithoutControllers && !controllersTracked)))
             {
-                EndResetView(ResetViewEnding.ReachedGoodEnough);
+                EndResetView(rules.ConfirmedEnding(Knowledge));
             }
-            else if (rules.IsWayOutStoodStill(stage, Knowledge, now)) EndResetView(ResetViewEnding.WayOutStoodStill);
             else if (rules.ShouldGiveUp(Knowledge, resetViewBeginTime, now)) EndResetView(ResetViewEnding.ComputerGaveUp);
         }
 
@@ -204,7 +208,6 @@ namespace Cwipc
 
                 if (selfCalibration.HmdStill)
                 {
-                    if (k.participantStandingStill.state != FactState.Known) k.participantStandingStillSinceTime = now;
                     k.participantStandingStill.Confirm(now);
                 }
                 else
@@ -288,7 +291,7 @@ namespace Cwipc
             ResetViewKnowledge k = Knowledge;
             string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, waiting={Instruction.waiting}, ending={ending}, " +
                 $"hmd_tracked={k.hmdTracked}, seen={k.participantSeenInCapture}, body_forward={k.bodyForwardDetected}, " +
-                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, arms_lowered={k.armsLowered}, " +
+                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, arms_lowered={k.armsLowered}, close_enough={k.closeEnoughAccepted}, " +
                 $"seconds={Statistics.Num(Time.time - resetViewBeginTime, 1)}";
             if (k.CalibrationFitUsable)
             {

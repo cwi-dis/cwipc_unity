@@ -135,16 +135,45 @@ namespace Cwipc.Tests
         }
 
         [Test]
-        public void WayOutByStandingStillOnlyInGuidance()
+        public void NoProgressCloseToTheTargetAcceptsCloseEnough()
         {
-            var rules = new ResetViewRules();
-            var k = Knowledge(seen: true);
-            k.participantStandingStill.Confirm(Now);
-            k.participantStandingStillSinceTime = Now - rules.wayOutAfterStandingStillSeconds - 1;
-            Assert.IsFalse(rules.IsWayOutStoodStill(ResetViewStage.SeenButNotCalibrated, k, Now));
-            Assert.IsTrue(rules.IsWayOutStoodStill(ResetViewStage.CalibratedButNotAtTarget, k, Now));
-            k.participantStandingStill.Forget();
-            Assert.IsFalse(rules.IsWayOutStoodStill(ResetViewStage.CalibratedButNotAtTarget, k, Now));
+            var rules = new ResetViewRules { progressMetres = 0.05f, noProgressSeconds = 15f, closeEnoughMetres = 0.5f };
+            var k = Knowledge(fit: true, distanceMetres: 0.4f);
+            rules.UpdateProgress(k, 100f);
+            // Shuffling a little without getting 5 cm closer isn't progress.
+            k.horizontalDistanceToTargetMetres = 0.37f;
+            rules.UpdateProgress(k, 110f);
+            Assert.IsFalse(rules.ShouldAcceptCloseEnough(ResetViewStage.CalibratedButNotAtTarget, k, 114f));
+            Assert.IsTrue(rules.ShouldAcceptCloseEnough(ResetViewStage.CalibratedButNotAtTarget, k, 115f));
+            // Not in other stages.
+            Assert.IsFalse(rules.ShouldAcceptCloseEnough(ResetViewStage.AtTargetFacingWrongWay, k, 115f));
+            // Accepted: close enough is at the target, so on to the confirmation, ending "close enough".
+            k.closeEnoughAccepted = true;
+            Assert.AreEqual(ResetViewStage.GoodEnough, rules.Stage(k, FourCameras, ResetViewStage.CalibratedButNotAtTarget));
+            Assert.AreEqual(ResetViewEnding.ReachedCloseEnough, rules.ConfirmedEnding(k));
+            k.horizontalDistanceToTargetMetres = 0.1f;
+            Assert.AreEqual(ResetViewEnding.ReachedGoodEnough, rules.ConfirmedEnding(k));
+        }
+
+        [Test]
+        public void ProgressOrFarAwayIsNotCloseEnough()
+        {
+            var rules = new ResetViewRules { progressMetres = 0.05f, noProgressSeconds = 15f, closeEnoughMetres = 0.5f };
+            var k = Knowledge(fit: true, distanceMetres: 0.45f);
+            rules.UpdateProgress(k, 100f);
+            k.horizontalDistanceToTargetMetres = 0.35f;
+            rules.UpdateProgress(k, 110f);
+            Assert.IsFalse(rules.ShouldAcceptCloseEnough(ResetViewStage.CalibratedButNotAtTarget, k, 120f));
+            Assert.IsTrue(rules.ShouldAcceptCloseEnough(ResetViewStage.CalibratedButNotAtTarget, k, 125f));
+            // Far from the target: never.
+            var far = Knowledge(fit: true, distanceMetres: 1.2f);
+            rules.UpdateProgress(far, 100f);
+            Assert.IsFalse(rules.ShouldAcceptCloseEnough(ResetViewStage.CalibratedButNotAtTarget, far, 200f));
+            // Walking away after acceptance withdraws it.
+            k.closeEnoughAccepted = true;
+            k.horizontalDistanceToTargetMetres = 0.8f;
+            rules.UpdateProgress(k, 130f);
+            Assert.IsFalse(k.closeEnoughAccepted);
         }
 
         [Test]

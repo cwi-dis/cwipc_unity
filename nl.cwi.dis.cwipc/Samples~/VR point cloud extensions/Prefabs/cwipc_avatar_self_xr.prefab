@@ -287,7 +287,6 @@ MonoBehaviour:
     factStaleAfterSeconds: 1
     targetToleranceMetres: 0.15
     facingToleranceDegrees: 20
-    wayOutAfterStandingStillSeconds: 10
     giveUpAfterSeconds: 120
     armsLoweredMinDropMetres: 0.5
     armsLoweredMaxPlaneTiltDegrees: 25

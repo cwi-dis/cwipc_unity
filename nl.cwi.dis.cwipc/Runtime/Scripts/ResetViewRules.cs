@@ -37,8 +37,9 @@ namespace Cwipc
         None,
         /// <summary>The "good enough" criterion was met, and the participant confirmed it.</summary>
         ReachedGoodEnough,
-        /// <summary>Way out: the participant stood still for a while during guidance.</summary>
-        WayOutStoodStill,
+        /// <summary>Way out: no progress towards the target for a while, close to it; the participant confirmed it
+        /// (#110 decision of 2026-12-11, replaces the "stood still" way out).</summary>
+        ReachedCloseEnough,
         /// <summary>Way out: the participant said "this is as good as I can do".</summary>
         WayOutParticipantAccepted,
         /// <summary>The computer gave up (no progress for a long time). There may be no fit.</summary>
@@ -128,11 +129,13 @@ namespace Cwipc
         public float facingHysteresisDegrees = 10f;
         [Tooltip("In discovery, without a detected body forward for this long, ask the participant to turn slowly")]
         public float turnHintAfterSeconds = 8f;
-        // To revisit (Jack, 2026-12-11): in the old calibration (ViewAdjust) "stand still for 5 seconds" was already
-        // excruciatingly difficult for participants. Both this way out and ending as soon as GoodEnough is reached
-        // (no hold time) need another look once we have live experience.
-        [Tooltip("Way out: standing still this long during guidance ends the reset view")]
-        public float wayOutAfterStandingStillSeconds = 10f;
+        [Header("Way out: no progress")]
+        [Tooltip("Getting this much closer to the target counts as progress")]
+        public float progressMetres = 0.05f;
+        [Tooltip("Without progress for this long, close to the target, close enough is accepted (and confirmed by the participant)")]
+        public float noProgressSeconds = 15f;
+        [Tooltip("Close enough: within this distance of the target")]
+        public float closeEnoughMetres = 0.5f;
         [Tooltip("The computer gives up after this long")]
         public float giveUpAfterSeconds = 120f;
 
@@ -167,8 +170,10 @@ namespace Cwipc
         static bool WasAtTarget(ResetViewStage previous) =>
             previous == ResetViewStage.AtTargetFacingWrongWay || previous == ResetViewStage.GoodEnough;
 
+        /// <summary>At the target, or within closeEnoughMetres once close enough has been accepted.</summary>
         bool IsAtTarget(ResetViewKnowledge k, bool wasAtTarget) =>
-            k.horizontalDistanceToTargetMetres <= targetToleranceMetres + (wasAtTarget ? targetHysteresisMetres : 0);
+            k.horizontalDistanceToTargetMetres <= (k.closeEnoughAccepted ? closeEnoughMetres : targetToleranceMetres) +
+                (wasAtTarget ? targetHysteresisMetres : 0);
 
         bool IsFacingRightWay(ResetViewKnowledge k, CaptureSetup s, bool wasFacingRightWay) =>
             s.cameraCount != 1 || k.facingErrorDegrees <= facingToleranceDegrees + (wasFacingRightWay ? facingHysteresisDegrees : 0);
@@ -264,13 +269,47 @@ namespace Cwipc
                 now - k.armsLoweredSinceTime >= confirmArmsLoweredSeconds;
         }
 
-        /// <summary>Way out: in guidance, the participant has been standing still long enough.</summary>
-        public virtual bool IsWayOutStoodStill(ResetViewStage stage, ResetViewKnowledge k, float now)
+        /// <summary>
+        /// Keep track of progress towards the target: the closest distance so far, and when it last got progressMetres
+        /// closer. Moving away beyond close enough withdraws an accepted close enough (and starts counting again).
+        /// Call every frame while the fit is usable.
+        /// </summary>
+        public void UpdateProgress(ResetViewKnowledge k, float now)
         {
-            return PhaseOf(stage) == ResetViewPhase.Guidance &&
-                k.participantStandingStill.state == FactState.Known &&
-                now - k.participantStandingStillSinceTime >= wayOutAfterStandingStillSeconds;
+            float d = k.horizontalDistanceToTargetMetres;
+            if (k.closeEnoughAccepted && d > closeEnoughMetres + targetHysteresisMetres)
+            {
+                k.closeEnoughAccepted = false;
+                k.closestDistanceToTargetMetres = d;
+                k.lastProgressTime = now;
+            }
+            if (d < k.closestDistanceToTargetMetres - progressMetres)
+            {
+                k.closestDistanceToTargetMetres = d;
+                k.lastProgressTime = now;
+            }
         }
+
+        /// <summary>
+        /// Way out "no progress": walking to the target, within closeEnoughMetres, without progress for noProgressSeconds.
+        /// The caller then sets closeEnoughAccepted, which makes Stage() treat close enough as at the target, so the
+        /// participant goes through the confirmation like for good enough.
+        /// </summary>
+        public virtual bool ShouldAcceptCloseEnough(ResetViewStage stage, ResetViewKnowledge k, float now)
+        {
+            return stage == ResetViewStage.CalibratedButNotAtTarget && !k.closeEnoughAccepted &&
+                k.horizontalDistanceToTargetMetres <= closeEnoughMetres &&
+                now - k.lastProgressTime >= noProgressSeconds;
+        }
+
+        /// <summary>The ending, after the participant confirmed: good enough, or (outside the normal tolerance) close enough.</summary>
+        public ResetViewEnding ConfirmedEnding(ResetViewKnowledge k) =>
+            k.closeEnoughAccepted && k.horizontalDistanceToTargetMetres > targetToleranceMetres + targetHysteresisMetres ?
+                ResetViewEnding.ReachedCloseEnough : ResetViewEnding.ReachedGoodEnough;
+
+        /// <summary>The reset view ended with a confirmed result (good enough or close enough).</summary>
+        public static bool IsConfirmedEnding(ResetViewEnding ending) =>
+            ending == ResetViewEnding.ReachedGoodEnough || ending == ResetViewEnding.ReachedCloseEnough;
 
         /// <summary>When the computer gives up. For now simply after a fixed time.</summary>
         public virtual bool ShouldGiveUp(ResetViewKnowledge k, float resetViewBeginTime, float now)
