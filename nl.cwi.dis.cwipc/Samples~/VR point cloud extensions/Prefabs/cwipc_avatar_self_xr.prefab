@@ -254,6 +254,8 @@ MonoBehaviour:
     minInliers: 3
     agreedDistance: 0.05
     agreedAngle: 5
+    keepAgreedDistance: 0.1
+    keepAgreedAngle: 10
   lastStatus: 0
   hmdStill: 0
   estimateYaw: 0
@@ -286,7 +288,13 @@ MonoBehaviour:
   rules:
     factStaleAfterSeconds: 1
     targetToleranceMetres: 0.15
+    targetHysteresisMetres: 0.05
     facingToleranceDegrees: 20
+    facingHysteresisDegrees: 10
+    turnHintAfterSeconds: 8
+    progressMetres: 0.05
+    noProgressSeconds: 15
+    closeEnoughMetres: 0.5
     giveUpAfterSeconds: 120
     armsLoweredMinDropMetres: 0.5
     armsLoweredMaxPlaneTiltDegrees: 25
@@ -294,7 +302,7 @@ MonoBehaviour:
     confirmArmsLoweredSeconds: 1
   assumeHmdTrackedWithoutXrDevice: 1
   confirmWithoutControllers: 1
-  beginResetViewOnStart: 1
+  beginResetViewOnStart: 0
   writeStats: 1
   begun:
     m_PersistentCalls:
@@ -321,6 +329,18 @@ MonoBehaviour:
         m_TargetAssemblyTypeName: Cwipc.PointCloudCalibrationWorld, Cwipc
         m_MethodName: LeaveCalibrationWorld
         m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+      - m_Target: {fileID: 412585988363098140}
+        m_TargetAssemblyTypeName: ViewAdjust, Cwipc
+        m_MethodName: PointCloudResetViewEnded
+        m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: 
@@ -762,12 +782,16 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4860176228497449858, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4860176228497449861, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
       propertyPath: pointCloudGO
       value: 
       objectReference: {fileID: 2391882678302957417}
+    - target: {fileID: 4860176228497449861, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+      propertyPath: pointCloudResetView
+      value: 
+      objectReference: {fileID: 6292056727319092427}
     - target: {fileID: 4860176229091537139, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
       propertyPath: m_OriginBaseGameObject
       value: 
@@ -828,6 +852,17 @@ PrefabInstance:
       addedObject: {fileID: 7018784957318502208}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+--- !u!114 &412585988363098140 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4860176228497449861, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+  m_PrefabInstance: {fileID: 5101202075787525017}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2ece3af5ec41a4a3aad17a44ee01b528, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!4 &412585988519733524 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4860176230215406221, guid: 5553f6bccdc163740a900449b94a4183, type: 3}

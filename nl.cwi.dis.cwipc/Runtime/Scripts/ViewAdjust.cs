@@ -47,6 +47,10 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
     [Tooltip("Callback done after view has been adjusted")]
     public UnityEvent viewAdjusted;
 
+    [Tooltip("Reset view with a self point cloud (cwi-dis/cwipc_unity#110). If set and active, a reset view is handed to it " +
+        "instead of the old point cloud alignment; wire its 'ended' event to PointCloudResetViewEnded")]
+    [SerializeField] PointCloudResetView pointCloudResetView;
+
     [Tooltip("The Input System Action that will be used to change view height. Must be a Value Vector2 Control of which y is used.")]
     [SerializeField] InputActionProperty m_ViewHeightAction;
 
@@ -188,6 +192,11 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
     /// <param name="trigger">What started it, for the stats record: "manual" (controller), "hmd" (HMD started tracking) or "api" (anything else, such as a HUD command).</param>
     public void ResetOrigin(bool canStop, string trigger)
     {
+        if (pointCloudResetView != null && pointCloudResetView.isActiveAndEnabled)
+        {
+            ResetViewWithPointCloud(canStop, trigger);
+            return;
+        }
         if (!ViewAdjustInProgress)
         {
             if (debug)
@@ -217,6 +226,43 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
             }
         }
    }
+
+    /// <summary>
+    /// Hand the reset view to PointCloudResetView: it guides the participant into the capture and fits the point cloud
+    /// to the HMD, so the old alignment (moving the Camera Offset onto the point cloud) must not run as well.
+    /// </summary>
+    void ResetViewWithPointCloud(bool canStop, string trigger)
+    {
+        if (!pointCloudResetView.ResetViewRunning)
+        {
+            if (debug) Debug.Log("ViewAdjust: ResetOrigin: starting PointCloudResetView");
+#if !VRT_WITHOUT_STATS
+            Statistics.Output(Name(), $"reset_view=started, trigger={trigger}, method=point_cloud");
+#endif
+            pointCloudResetView.BeginResetView();
+        }
+        else if (canStop)
+        {
+            if (debug) Debug.Log("ViewAdjust: ResetOrigin: stopping PointCloudResetView");
+            pointCloudResetView.ParticipantGivesUp();
+        }
+        else
+        {
+            if (debug) Debug.Log("ViewAdjust: ResetOrigin: ignored, PointCloudResetView already active");
+        }
+    }
+
+    /// <summary>
+    /// Wire PointCloudResetView.ended to this: the reset view is done, so the view has been adjusted.
+    /// </summary>
+    public void PointCloudResetViewEnded(ResetViewEnding ending)
+    {
+        if (debug) Debug.Log($"ViewAdjust: PointCloudResetView ended: {ending}");
+#if !VRT_WITHOUT_STATS
+        Statistics.Output(Name(), $"reset_view=done, method=point_cloud, ending={ending}");
+#endif
+        viewAdjusted.Invoke();
+    }
 
     private IEnumerator _ResetOrigin()
     {
