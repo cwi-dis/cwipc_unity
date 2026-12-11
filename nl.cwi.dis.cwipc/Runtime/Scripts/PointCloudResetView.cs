@@ -1,0 +1,216 @@
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.XR;
+#if !VRT_WITHOUT_STATS
+using Statistics = Cwipc.Statistics;
+#endif
+
+namespace Cwipc
+{
+    /// <summary>
+    /// The reset view (#110): what happens when the HMD is put on or the re-calibrate command is given.
+    /// In discovery the participant helps the computer learn where they are and how capture relates to the HMD;
+    /// in guidance the computer guides them to a good enough capture position. Terms as in the #110 design comment
+    /// "the reset view as discovery and guidance" of 2026-12-11.
+    ///
+    /// This component fills in the knowledge every frame (from PointCloudSelfCalibration and the HMD), and uses
+    /// ResetViewRules for the stage, the instruction and the ending. It doesn't present anything: a presentation
+    /// (#111) reads Stage, Instruction, Knowledge and Ending, or listens to the events.
+    ///
+    /// Put it next to PointCloudSelfCalibration (in the samples: on PointCloudPipeline).
+    /// </summary>
+    public class PointCloudResetView : MonoBehaviour
+    {
+        [Tooltip("The self-calibration component; provides the detections, the fit and whether the HMD is still")]
+        public PointCloudSelfCalibration selfCalibration;
+        [Tooltip("The HMD camera (Main Camera under the XR Origin's Camera Offset)")]
+        public Transform hmd;
+        [Tooltip("The capture setup (for now set by hand)")]
+        public CaptureSetup captureSetup = new CaptureSetup { cameraCount = 4 };
+        [Tooltip("The rules and their tolerances")]
+        public ResetViewRules rules = new ResetViewRules();
+        [Tooltip("Without an XR head device (desktop, simulator) count the HMD as tracked")]
+        public bool assumeHmdTrackedWithoutXrDevice = true;
+        [Tooltip("Begin a reset view at Start (until the triggers are wired)")]
+        public bool beginResetViewOnStart = false;
+        [Tooltip("Write a stats record when a reset view begins, changes stage or ends")]
+        public bool writeStats = true;
+
+        [Tooltip("Called with the new stage when the stage changes")]
+        public UnityEvent<ResetViewStage> stageChanged;
+        [Tooltip("Called with the ending when a reset view ends")]
+        public UnityEvent<ResetViewEnding> ended;
+
+        [Header("Introspection (for debugging)")]
+        [SerializeField] bool resetViewRunning;
+        [SerializeField] ResetViewStage stage;
+        [SerializeField] InstructionId instructionId;
+        [SerializeField] ResetViewEnding ending;
+
+        float resetViewBeginTime;
+        float lastProcessedBodyTime = -1;
+
+        /// <summary>A reset view is in progress.</summary>
+        public bool ResetViewRunning => resetViewRunning;
+        public ResetViewKnowledge Knowledge { get; } = new ResetViewKnowledge();
+        public ResetViewStage Stage => stage;
+        public ResetViewPhase Phase => resetViewRunning ? ResetViewRules.PhaseOf(stage) : ResetViewPhase.Ended;
+        public Instruction Instruction { get; private set; }
+        /// <summary>How the most recent reset view ended; None while one is running.</summary>
+        public ResetViewEnding Ending => ending;
+        /// <summary>The HMD pose (world coordinates) when the reset view began. For a last-resort calibration after
+        /// giving up (the participant stood in the right place when they put on the HMD); only recorded for now.</summary>
+        public Pose HmdPoseAtResetViewBegin { get; private set; }
+
+        void Start()
+        {
+            if (beginResetViewOnStart) BeginResetView();
+        }
+
+        /// <summary>Begin a reset view. Forgets what was known about the participant, keeps the fit.</summary>
+        public void BeginResetView()
+        {
+            float now = Time.time;
+            Knowledge.ForgetParticipant();
+            lastProcessedBodyTime = selfCalibration != null ? selfCalibration.LastBodyTime : -1;
+            resetViewBeginTime = now;
+            ending = ResetViewEnding.None;
+            resetViewRunning = true;
+            if (hmd != null) HmdPoseAtResetViewBegin = new Pose(hmd.position, hmd.rotation);
+            UpdateKnowledge(now);
+            stage = rules.Stage(Knowledge, captureSetup);
+            Instruction = rules.InstructionFor(stage, Knowledge);
+            instructionId = Instruction.id;
+            WriteStats("begin");
+            stageChanged.Invoke(stage);
+        }
+
+        /// <summary>Way out: the participant says "this is as good as I can do". Only in guidance.</summary>
+        public void AcceptCurrentPosition()
+        {
+            if (resetViewRunning && Phase == ResetViewPhase.Guidance) EndResetView(ResetViewEnding.WayOutParticipantAccepted);
+        }
+
+        /// <summary>The participant gives up. Possible at any stage.</summary>
+        public void ParticipantGivesUp()
+        {
+            if (resetViewRunning) EndResetView(ResetViewEnding.ParticipantGaveUp);
+        }
+
+        void EndResetView(ResetViewEnding how)
+        {
+            ending = how;
+            resetViewRunning = false;
+            WriteStats("end");
+            ended.Invoke(how);
+        }
+
+        void Update()
+        {
+            if (!resetViewRunning) return;
+            float now = Time.time;
+            UpdateKnowledge(now);
+            ResetViewStage newStage = rules.Stage(Knowledge, captureSetup);
+            Instruction = rules.InstructionFor(newStage, Knowledge);
+            instructionId = Instruction.id;
+            if (newStage != stage)
+            {
+                stage = newStage;
+                WriteStats("stage");
+                stageChanged.Invoke(stage);
+            }
+            if (stage == ResetViewStage.GoodEnough) EndResetView(ResetViewEnding.ReachedGoodEnough);
+            else if (rules.IsWayOutStoodStill(stage, Knowledge, now)) EndResetView(ResetViewEnding.WayOutStoodStill);
+            else if (rules.ShouldGiveUp(Knowledge, resetViewBeginTime, now)) EndResetView(ResetViewEnding.ComputerGaveUp);
+        }
+
+        void UpdateKnowledge(float now)
+        {
+            ResetViewKnowledge k = Knowledge;
+            if (IsHmdTracked()) k.hmdTracked.Confirm(now);
+
+            if (selfCalibration != null)
+            {
+                // A new detection confirms (or not) that the participant is seen and the body forward detected.
+                if (selfCalibration.LastBodyTime > lastProcessedBodyTime && selfCalibration.LastBody.HasValue)
+                {
+                    lastProcessedBodyTime = selfCalibration.LastBodyTime;
+                    DetectedBody body = selfCalibration.LastBody.Value;
+                    if (body.head.confidence >= selfCalibration.minHeadConfidence) k.participantSeenInCapture.Confirm(now);
+                    if (body.forwardConfidence > 0) k.bodyForwardDetected.Confirm(now);
+                }
+                // The fit: agreed confirms; an agreed fit that stops being agreed is contradicted.
+                CalibrationEstimate? estimate = selfCalibration.Estimate;
+                if (!estimate.HasValue) k.calibrationFitAgreed.Forget();
+                else if (estimate.Value.agreed) k.calibrationFitAgreed.Confirm(now);
+                else if (k.calibrationFitAgreed.HeldAtSomePoint) k.calibrationFitAgreed.Contradict();
+
+                if (selfCalibration.HmdStill)
+                {
+                    if (k.participantStandingStill.state != FactState.Known) k.participantStandingStillSinceTime = now;
+                    k.participantStandingStill.Confirm(now);
+                }
+                else
+                {
+                    k.participantStandingStill.Forget();
+                }
+            }
+            k.UpdateStaleness(now, rules.factStaleAfterSeconds);
+
+            if (k.CalibrationFitUsable) UpdateGuidanceValues(k);
+        }
+
+        bool IsHmdTracked()
+        {
+            InputDevice head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (!head.isValid) return assumeHmdTrackedWithoutXrDevice && hmd != null;
+            return head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked;
+        }
+
+        /// <summary>Where the participant is and which way they face, in capture coordinates, through the fit
+        /// (which PointCloudSelfCalibration has put into the transforms).</summary>
+        void UpdateGuidanceValues(ResetViewKnowledge k)
+        {
+            if (hmd == null || selfCalibration == null || selfCalibration.pointCloudTransform == null) return;
+            Transform capture = selfCalibration.pointCloudTransform;
+            Vector3 position = capture.InverseTransformPoint(hmd.position);
+            Vector3 facing;
+            if (k.bodyForwardDetected.state == FactState.Known && selfCalibration.LastBody.HasValue)
+            {
+                facing = selfCalibration.LastBody.Value.forward;
+            }
+            else
+            {
+                facing = capture.InverseTransformDirection(hmd.forward);
+            }
+            facing.y = 0;
+            k.participantPositionInCapture = position;
+            k.participantFacingInCapture = facing.normalized;
+
+            Vector3 toTarget = captureSetup.targetPositionInCapture - position;
+            toTarget.y = 0;
+            k.horizontalDistanceToTargetMetres = toTarget.magnitude;
+
+            Vector3 toCamera = captureSetup.primaryCameraPositionInCapture - position;
+            toCamera.y = 0;
+            k.facingErrorDegrees = Vector3.Angle(facing, toCamera);
+        }
+
+        void WriteStats(string reason)
+        {
+#if !VRT_WITHOUT_STATS
+            if (!writeStats) return;
+            ResetViewKnowledge k = Knowledge;
+            string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, ending={ending}, " +
+                $"hmd_tracked={k.hmdTracked}, seen={k.participantSeenInCapture}, body_forward={k.bodyForwardDetected}, " +
+                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, " +
+                $"seconds={Statistics.Num(Time.time - resetViewBeginTime, 1)}";
+            if (k.CalibrationFitUsable)
+            {
+                msg += $", distance_m={Statistics.Num(k.horizontalDistanceToTargetMetres, 3)}, facing_error_deg={Statistics.Num(k.facingErrorDegrees, 1)}";
+            }
+            Statistics.Output(nameof(PointCloudResetView), msg);
+#endif
+        }
+    }
+}

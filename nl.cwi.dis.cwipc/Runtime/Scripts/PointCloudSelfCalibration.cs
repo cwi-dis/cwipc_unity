@@ -63,6 +63,8 @@ namespace Cwipc
 
         /// <summary>The most recent detection, as received.</summary>
         public DetectedBody? LastBody { get; private set; }
+        /// <summary>Time.time at which the most recent detection was received.</summary>
+        public float LastBodyTime { get; private set; }
         /// <summary>Why the most recent detection was or wasn't used.</summary>
         public SampleStatus LastStatus => lastStatus;
         /// <summary>The HMD has been still for stillTime.</summary>
@@ -124,6 +126,7 @@ namespace Cwipc
         public void AddDetection(DetectedBody body)
         {
             LastBody = body;
+            LastBodyTime = Time.time;
             CalibrationSample sample = default;
             lastStatus = Classify(body, ref sample);
             if (lastStatus == SampleStatus.Used)

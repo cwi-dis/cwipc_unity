@@ -1,0 +1,154 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Cwipc.Tests
+{
+    /// <summary>
+    /// ResetViewRules and Fact (#110): the stage, the instruction and the endings from hand-made knowledge.
+    /// </summary>
+    public class ResetViewRulesTests
+    {
+        const float Now = 100f;
+        static readonly CaptureSetup FourCameras = new CaptureSetup { cameraCount = 4 };
+        static readonly CaptureSetup OneCamera = new CaptureSetup
+        {
+            cameraCount = 1,
+            targetPositionInCapture = Vector3.zero,
+            primaryCameraPositionInCapture = new Vector3(0, 1.5f, 2f),
+        };
+
+        static ResetViewKnowledge Knowledge(bool hmd = true, bool seen = false, bool fit = false,
+            float distanceMetres = 1f, float facingErrorDegrees = 0f)
+        {
+            var k = new ResetViewKnowledge();
+            if (hmd) k.hmdTracked.Confirm(Now);
+            if (seen) k.participantSeenInCapture.Confirm(Now);
+            if (fit) k.calibrationFitAgreed.Confirm(Now);
+            k.horizontalDistanceToTargetMetres = distanceMetres;
+            k.facingErrorDegrees = facingErrorDegrees;
+            return k;
+        }
+
+        [Test]
+        public void FactGoesStaleWhenNotConfirmed()
+        {
+            var f = new Fact();
+            Assert.AreEqual(FactState.Unknown, f.state);
+            f.Confirm(10);
+            f.UpdateStaleness(10.5f, 1f);
+            Assert.AreEqual(FactState.Known, f.state);
+            f.UpdateStaleness(11.5f, 1f);
+            Assert.AreEqual(FactState.Stale, f.state);
+            Assert.IsTrue(f.HeldAtSomePoint);
+            f.Confirm(12);
+            Assert.AreEqual(FactState.Known, f.state);
+        }
+
+        [Test]
+        public void DiscoveryStagesInOrder()
+        {
+            var rules = new ResetViewRules();
+            Assert.AreEqual(ResetViewStage.HmdNotTracked, rules.Stage(Knowledge(hmd: false), FourCameras));
+            Assert.AreEqual(ResetViewStage.ParticipantNotSeen, rules.Stage(Knowledge(), FourCameras));
+            Assert.AreEqual(ResetViewStage.SeenButNotCalibrated, rules.Stage(Knowledge(seen: true), FourCameras));
+            Assert.AreEqual(ResetViewPhase.Discovery, ResetViewRules.PhaseOf(ResetViewStage.SeenButNotCalibrated));
+        }
+
+        [Test]
+        public void FitStartsGuidanceEvenWhenNotSeen()
+        {
+            // A fit from before the reset view (or a stored one) is enough for guidance.
+            var rules = new ResetViewRules();
+            ResetViewStage stage = rules.Stage(Knowledge(fit: true), FourCameras);
+            Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, stage);
+            Assert.AreEqual(ResetViewPhase.Guidance, ResetViewRules.PhaseOf(stage));
+        }
+
+        [Test]
+        public void SeveralCamerasDontCareAboutFacing()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true, fit: true, distanceMetres: 0.05f, facingErrorDegrees: 170f);
+            Assert.AreEqual(ResetViewStage.GoodEnough, rules.Stage(k, FourCameras));
+        }
+
+        [Test]
+        public void OneCameraNeedsFacingIt()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true, fit: true, distanceMetres: 0.05f, facingErrorDegrees: 90f);
+            Assert.AreEqual(ResetViewStage.AtTargetFacingWrongWay, rules.Stage(k, OneCamera));
+            Assert.AreEqual(InstructionId.TurnTowardsCamera, rules.InstructionFor(ResetViewStage.AtTargetFacingWrongWay, k).id);
+            k.facingErrorDegrees = 10f;
+            Assert.AreEqual(ResetViewStage.GoodEnough, rules.Stage(k, OneCamera));
+        }
+
+        [Test]
+        public void ContradictedFitGoesBackToDiscovery()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true, fit: true);
+            k.calibrationFitAgreed.Contradict();
+            Assert.AreEqual(ResetViewStage.SeenButNotCalibrated, rules.Stage(k, FourCameras));
+        }
+
+        [Test]
+        public void StaleFactsMeanWaitingNotAnotherStage()
+        {
+            var rules = new ResetViewRules();
+            // Discovery: the participant was seen, then not any more.
+            var k = Knowledge(seen: true);
+            k.participantSeenInCapture.UpdateStaleness(Now + 5, rules.factStaleAfterSeconds);
+            ResetViewStage stage = rules.Stage(k, FourCameras);
+            Assert.AreEqual(ResetViewStage.SeenButNotCalibrated, stage);
+            Instruction instruction = rules.InstructionFor(stage, k);
+            Assert.AreEqual(InstructionId.WaitingForParticipant, instruction.id);
+            Assert.AreEqual(InstructionKind.HelpComputerLearn, instruction.kind);
+        }
+
+        [Test]
+        public void NotSeenDoesntMatterDuringGuidance()
+        {
+            // During guidance the position comes from the HMD and the fit: walking out of the cameras' view is fine.
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true, fit: true);
+            k.participantSeenInCapture.UpdateStaleness(Now + 5, rules.factStaleAfterSeconds);
+            ResetViewStage stage = rules.Stage(k, FourCameras);
+            Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, stage);
+            Assert.AreEqual(InstructionId.WalkToTarget, rules.InstructionFor(stage, k).id);
+        }
+
+        [Test]
+        public void LostHmdTrackingMeansWaitingDuringGuidance()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true, fit: true);
+            k.hmdTracked.UpdateStaleness(Now + 5, rules.factStaleAfterSeconds);
+            ResetViewStage stage = rules.Stage(k, FourCameras);
+            Assert.AreEqual(ResetViewStage.CalibratedButNotAtTarget, stage);
+            Assert.AreEqual(InstructionId.WaitingForParticipant, rules.InstructionFor(stage, k).id);
+        }
+
+        [Test]
+        public void WayOutByStandingStillOnlyInGuidance()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge(seen: true);
+            k.participantStandingStill.Confirm(Now);
+            k.participantStandingStillSinceTime = Now - rules.wayOutAfterStandingStillSeconds - 1;
+            Assert.IsFalse(rules.IsWayOutStoodStill(ResetViewStage.SeenButNotCalibrated, k, Now));
+            Assert.IsTrue(rules.IsWayOutStoodStill(ResetViewStage.CalibratedButNotAtTarget, k, Now));
+            k.participantStandingStill.Forget();
+            Assert.IsFalse(rules.IsWayOutStoodStill(ResetViewStage.CalibratedButNotAtTarget, k, Now));
+        }
+
+        [Test]
+        public void ComputerGivesUpAfterTime()
+        {
+            var rules = new ResetViewRules();
+            var k = Knowledge();
+            Assert.IsFalse(rules.ShouldGiveUp(k, Now, Now + rules.giveUpAfterSeconds - 1));
+            Assert.IsTrue(rules.ShouldGiveUp(k, Now, Now + rules.giveUpAfterSeconds));
+        }
+    }
+}
