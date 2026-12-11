@@ -2,12 +2,9 @@
 
 ## [unreleased]
 
-- Body detector: `DetectBody()` finds the head and, with both arms stretched forward, which way the body faces; `BodyDetection.Guidance()` says how to get into that pose (#113)
-- Automatic self-calibration, first version: `PointCloudSelfCalibration` fits the point cloud to the HMD while the user holds both arms forward (#112)
-- Reset view: a calibration world guides the participant into the capture (discovery, guidance, confirmation by lowering the arms), started through `ViewAdjust` (#110, #111)
-- Self-calibration: samples only from a stable pose, hysteresis on agreement (#112)
+- Completely reworked self-calibration of point clouds: the point cloud is fitted to the HMD automatically, and a calibration world guides the participant to a good capture position (#108)
 - `ViewAdjust`'s old point cloud alignment is deprecated (#116)
-- `PointCloudRenderer` draws on its GameObject's layer (#110)
+- `PointCloudRenderer` draws on its GameObject's layer
 - `source.get_config()` no longer returns garbage after the JSON
 
 ## [8.3.2] - 2026-12-08
