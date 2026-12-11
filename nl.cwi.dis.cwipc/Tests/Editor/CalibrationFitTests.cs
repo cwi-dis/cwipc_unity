@@ -152,5 +152,30 @@ namespace Cwipc.Tests
             Assert.AreEqual(1.5f - CalibrationFit.eyeForwardOffset, eye.z, 1e-5f);
             Assert.AreEqual(1.75f - CalibrationFit.eyeBelowTop, eye.y, 1e-5f);
         }
+
+        static CalibrationFit FitWithYawSpread(float spreadDegrees)
+        {
+            // Samples whose HMD forward is alternately spreadDegrees left and right of the truth: residualAngle = spreadDegrees.
+            var fit = new CalibrationFit();
+            for (int i = 0; i < 10; i++)
+            {
+                var s = Sample(0, offset, new Vector3(0, 1.6f, 1.5f), 180);
+                s.hmdForward = Quaternion.Euler(0, i % 2 == 0 ? spreadDegrees : -spreadDegrees, 0) * s.hmdForward;
+                fit.Add(s);
+            }
+            return fit;
+        }
+
+        [Test]
+        public void AgreementHasHysteresis()
+        {
+            // 7 degrees: too much to become agreed (5), not enough to stop being agreed (10).
+            var fit = FitWithYawSpread(7);
+            Assert.AreEqual(7f, fit.Estimate().Value.residualAngle, 0.01f);
+            Assert.IsFalse(fit.Estimate(wasAgreed: false).Value.agreed);
+            Assert.IsTrue(fit.Estimate(wasAgreed: true).Value.agreed);
+            // 12 degrees: contradicted even when it was agreed.
+            Assert.IsFalse(FitWithYawSpread(12).Estimate(wasAgreed: true).Value.agreed);
+        }
     }
 }

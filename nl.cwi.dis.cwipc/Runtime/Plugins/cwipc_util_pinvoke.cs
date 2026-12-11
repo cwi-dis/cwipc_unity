@@ -736,10 +736,13 @@ namespace Cwipc
             {
                 if (pointer == IntPtr.Zero) throw new CwipcException("cwipc.source.get_config called with NULL pointer argument");
                 IntPtr size_wanted = _API_cwipc_util.cwipc_activesource_get_config(pointer, IntPtr.Zero, IntPtr.Zero);
+                // Sources without a configuration (synthetic, proxy) return 0.
+                if ((long)size_wanted == 0) return null;
                 IntPtr buffer = Marshal.AllocHGlobal((int)size_wanted);
                 IntPtr size_gotten = _API_cwipc_util.cwipc_activesource_get_config(pointer, buffer, size_wanted);
                 if (size_gotten != size_wanted) throw new CwipcException("cwipc.source.get_config returned unexpected size");
-                var rv = Marshal.PtrToStringAnsi(buffer);
+                // The native side copies exactly size_gotten bytes, without a terminating NUL: read exactly that many.
+                var rv = Marshal.PtrToStringUTF8(buffer, (int)size_gotten);
                 Marshal.FreeHGlobal(buffer);
                 return rv;
             }

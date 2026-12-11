@@ -286,6 +286,9 @@ namespace Cwipc
             }
         }
 
+        /// <summary>The capturer's JSON configuration, or null if this reader has none (only camera capturers do).</summary>
+        public virtual string GetCaptureConfig() => null;
+
         public int GetCameraCount()
         {
             cwipc.tileinfo[] origTileInfo;

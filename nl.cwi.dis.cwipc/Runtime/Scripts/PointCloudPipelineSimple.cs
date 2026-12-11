@@ -260,5 +260,10 @@ namespace Cwipc
         {
             return PCcapturer.GetCameraCount();
         }
+
+        public string GetCaptureConfig()
+        {
+            return PCcapturer?.GetCaptureConfig();
+        }
     }
 }

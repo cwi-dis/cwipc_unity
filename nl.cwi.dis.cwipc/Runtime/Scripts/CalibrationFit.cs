@@ -80,6 +80,11 @@ namespace Cwipc
         public float agreedDistance = 0.05f;
         /// <summary>Agreement tolerance for residualAngle, degrees.</summary>
         public float agreedAngle = 5;
+        /// <summary>Once agreed, the fit stays agreed up to this residualDistance (metres): hysteresis, so that borderline
+        /// samples don't contradict a good fit (#112 decision of 2026-12-11).</summary>
+        public float keepAgreedDistance = 0.10f;
+        /// <summary>Once agreed, the fit stays agreed up to this residualAngle (degrees).</summary>
+        public float keepAgreedAngle = 10;
 
         /// <summary>Distance from the head centroid to the eyes along the body forward (metres), for EyePosition().</summary>
         public const float eyeForwardOffset = 0.08f;
@@ -126,8 +131,9 @@ namespace Cwipc
             return s.hmdPosition - Quaternion.Euler(0, yaw, 0) * s.eye;
         }
 
-        /// <summary>The current estimate, or null if there are no samples.</summary>
-        public CalibrationEstimate? Estimate()
+        /// <summary>The current estimate, or null if there are no samples. wasAgreed: the previous estimate was agreed,
+        /// so the wider keepAgreed tolerances apply.</summary>
+        public CalibrationEstimate? Estimate(bool wasAgreed = false)
         {
             if (samples.Count == 0) return null;
             bool[] use = new bool[samples.Count];
@@ -168,7 +174,9 @@ namespace Cwipc
             rv.residualDistance = distanceSum / n;
             rv.residualAngle = angleSum / n;
             rv.residualHeight = heightSum / n;
-            rv.agreed = inliers >= minInliers && rv.residualDistance <= agreedDistance && rv.residualAngle <= agreedAngle;
+            float maxDistance = wasAgreed ? keepAgreedDistance : agreedDistance;
+            float maxAngle = wasAgreed ? keepAgreedAngle : agreedAngle;
+            rv.agreed = inliers >= minInliers && rv.residualDistance <= maxDistance && rv.residualAngle <= maxAngle;
             return rv;
         }
 

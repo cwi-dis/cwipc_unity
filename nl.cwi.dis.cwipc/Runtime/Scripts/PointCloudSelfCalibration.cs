@@ -20,7 +20,7 @@ namespace Cwipc
     public class PointCloudSelfCalibration : MonoBehaviour
     {
         /// <summary>Why the most recent detection was or wasn't used.</summary>
-        public enum SampleStatus { None, Used, NoHead, NoForward, Moving, NotLevel, NoHmd }
+        public enum SampleStatus { None, Used, NoHead, NoForward, PoseUnstable, Moving, NotLevel, NoHmd }
 
         [Tooltip("The HMD camera (Main Camera under the XR Origin's Camera Offset)")]
         public Transform hmd;
@@ -36,6 +36,10 @@ namespace Cwipc
         public float stillAngle = 3f;
         [Tooltip("Seconds the HMD has to be still")]
         public float stillTime = 0.5f;
+        [Tooltip("The body forward counts as stable if it turned less than this (degrees) during forwardStableTime. Excludes detections while the arms are still being raised or lowered")]
+        public float forwardStableAngle = 10f;
+        [Tooltip("Seconds the body forward has to be stable (over consecutive detections with a forward direction)")]
+        public float forwardStableTime = 0.5f;
         [Tooltip("Maximum HMD pitch (degrees, up or down) for its horizontal forward to count as the body forward. Tilting the head down to look at the hands doesn't change the horizontal forward")]
         public float maxPitch = 60f;
         [Tooltip("Write a stats record for every detection")]
@@ -61,8 +65,13 @@ namespace Cwipc
         }
         readonly List<HmdPose> history = new List<HmdPose>();
 
+        readonly BodyForwardStability forwardStability = new BodyForwardStability();
+        bool forwardStable;
+
         /// <summary>The most recent detection, as received.</summary>
         public DetectedBody? LastBody { get; private set; }
+        /// <summary>Time.time at which the most recent detection was received.</summary>
+        public float LastBodyTime { get; private set; }
         /// <summary>Why the most recent detection was or wasn't used.</summary>
         public SampleStatus LastStatus => lastStatus;
         /// <summary>The HMD has been still for stillTime.</summary>
@@ -124,12 +133,14 @@ namespace Cwipc
         public void AddDetection(DetectedBody body)
         {
             LastBody = body;
+            LastBodyTime = Time.time;
+            forwardStable = forwardStability.Add(body, LastBodyTime, forwardStableAngle, forwardStableTime);
             CalibrationSample sample = default;
             lastStatus = Classify(body, ref sample);
             if (lastStatus == SampleStatus.Used)
             {
                 fit.Add(sample);
-                Estimate = fit.Estimate();
+                Estimate = fit.Estimate(agreed);
                 if (Estimate.HasValue)
                 {
                     var e = Estimate.Value;
@@ -154,6 +165,7 @@ namespace Cwipc
             if (hmd == null || transform.parent == null || history.Count == 0) return SampleStatus.NoHmd;
             if (body.head.confidence < minHeadConfidence) return SampleStatus.NoHead;
             if (!(body.forwardConfidence > 0)) return SampleStatus.NoForward;
+            if (!forwardStable) return SampleStatus.PoseUnstable;
             if (!hmdStill) return SampleStatus.Moving;
             HmdPose current = history[history.Count - 1];
             float pitch = Mathf.Asin(Mathf.Clamp(current.forward.normalized.y, -1, 1)) * Mathf.Rad2Deg;
@@ -178,7 +190,7 @@ namespace Cwipc
         {
 #if !VRT_WITHOUT_STATS
             if (!writeStats) return;
-            string msg = $"pc_ts={body.head.timestamp}, status={lastStatus}, hmd_still={hmdStill}";
+            string msg = $"pc_ts={body.head.timestamp}, status={lastStatus}, hmd_still={hmdStill}, forward_stable={forwardStable}";
             if (lastStatus == SampleStatus.Used)
             {
                 msg += $", eye_x={Statistics.Num(sample.eye.x, 3)}, eye_y={Statistics.Num(sample.eye.y, 3)}, eye_z={Statistics.Num(sample.eye.z, 3)}, " +
@@ -194,6 +206,43 @@ namespace Cwipc
             }
             Statistics.Output(nameof(PointCloudSelfCalibration), msg);
 #endif
+        }
+    }
+
+    /// <summary>
+    /// Whether the body forward has been stable over consecutive detections (#112): detections while the arms are
+    /// still being raised or lowered give a forward that is tens of degrees off (live test 2026-12-11), so a sample
+    /// is only taken once the forward has stayed within an angle for a while. A detection without a forward
+    /// direction starts over.
+    /// </summary>
+    public class BodyForwardStability
+    {
+        struct Observation
+        {
+            public float time;
+            public Vector3 forward;
+        }
+        readonly List<Observation> history = new List<Observation>();
+
+        /// <summary>Add a detection; returns whether the forward has stayed within maxAngle degrees for minTime seconds.</summary>
+        public bool Add(DetectedBody body, float now, float maxAngle, float minTime)
+        {
+            if (!(body.forwardConfidence > 0))
+            {
+                history.Clear();
+                return false;
+            }
+            Vector3 forward = body.forward;
+            forward.y = 0;
+            history.Add(new Observation { time = now, forward = forward });
+            // Keep the newest observation that is at least minTime old, and everything after it.
+            while (history.Count > 1 && history[1].time <= now - minTime) history.RemoveAt(0);
+            if (history[0].time > now - minTime) return false;
+            foreach (var o in history)
+            {
+                if (Vector3.Angle(o.forward, forward) > maxAngle) return false;
+            }
+            return true;
         }
     }
 }
