@@ -30,6 +30,8 @@ namespace Cwipc
         public string calibrationLayerName = "Calibration";
         [Tooltip("Parent of the calibration world's objects, active only in the calibration world. Empty: created under this GameObject")]
         public Transform calibrationWorldRoot;
+        [Tooltip("Objects whose renderers are also shown in the calibration world, for example the controllers (with their ray lines)")]
+        public Transform[] alsoShowInCalibrationWorld = new Transform[0];
 
         [Header("World")]
         [Tooltip("Radius of the calibration world: where the calibration wall stands (metres)")]
@@ -146,6 +148,18 @@ namespace Cwipc
             {
                 savedLayers[r.gameObject] = r.gameObject.layer;
                 r.gameObject.layer = CalibrationLayer;
+            }
+            // Also the renderers under alsoShowInCalibrationWorld (the controllers), looked up now as well:
+            // controller models may be spawned at runtime.
+            foreach (var t in alsoShowInCalibrationWorld)
+            {
+                if (t == null) continue;
+                foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (savedLayers.ContainsKey(r.gameObject)) continue;
+                    savedLayers[r.gameObject] = r.gameObject.layer;
+                    r.gameObject.layer = CalibrationLayer;
+                }
             }
             calibrationWorldRoot.gameObject.SetActive(true);
             InCalibrationWorld = true;

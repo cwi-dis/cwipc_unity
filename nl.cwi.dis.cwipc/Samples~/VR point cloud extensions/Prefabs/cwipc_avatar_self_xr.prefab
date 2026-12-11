@@ -276,17 +276,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Cwipc::Cwipc.PointCloudResetView
   selfCalibration: {fileID: 2370602175319951666}
   hmd: {fileID: 7046183295713798224}
+  readCaptureSetupFromCapturer: 1
   captureSetup:
     cameraCount: 4
     targetPositionInCapture: {x: 0, y: 0, z: 0}
     primaryCameraPositionInCapture: {x: 0, y: 0, z: 0}
+    cameraPositionsInCapture: []
+    cameraForwardsInCapture: []
   rules:
     factStaleAfterSeconds: 1
     targetToleranceMetres: 0.15
     facingToleranceDegrees: 20
     wayOutAfterStandingStillSeconds: 10
     giveUpAfterSeconds: 120
+    armsLoweredMinDropMetres: 0.5
+    armsLoweredMaxPlaneTiltDegrees: 25
+    armsLoweredMinHandDistanceMetres: 0.15
+    confirmArmsLoweredSeconds: 1
   assumeHmdTrackedWithoutXrDevice: 1
+  confirmWithoutControllers: 1
   beginResetViewOnStart: 1
   writeStats: 1
   begun:
@@ -342,12 +350,17 @@ MonoBehaviour:
   resetView: {fileID: 6292056727319092427}
   calibrationLayerName: Calibration
   calibrationWorldRoot: {fileID: 0}
+  alsoShowInCalibrationWorld:
+  - {fileID: 7046183297370884146}
+  - {fileID: 7046183295550539987}
   worldRadiusMetres: 3
   wallHeightMetres: 1.1
   floorRadiusMetres: 2
   floorRingSpacingMetres: 0.5
   floorLineWidthMetres: 0.01
+  cameraViewLineMetres: 0.6
   panelSizeMetres: {x: 1.6, y: 0.45}
+  panelMarginMetres: 0.1
   panelHeightMetres: 0.8
   panelCharacterSize: 0.03
   followAngleDegrees: 30
@@ -821,6 +834,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4860176230215406221, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
   m_PrefabInstance: {fileID: 5101202075787525017}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &7046183295550539987 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2810824659700298570, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+  m_PrefabInstance: {fileID: 5101202075787525017}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7046183295713798224 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2810824659803771849, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
@@ -829,6 +847,11 @@ Transform:
 --- !u!20 &7046183295713798229 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 2810824659803771852, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+  m_PrefabInstance: {fileID: 5101202075787525017}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7046183297370884146 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2810824660262450091, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
   m_PrefabInstance: {fileID: 5101202075787525017}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &8511368928710340876 stripped
