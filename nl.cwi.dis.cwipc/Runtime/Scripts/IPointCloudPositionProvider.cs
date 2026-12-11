@@ -70,6 +70,12 @@ namespace Cwipc
         Vector3? GetPosition();
         int GetCameraCount();
         /// <summary>
+        /// The capturer's JSON configuration (the cameraconfig), or null if there is none (not a camera capturer).
+        /// Used for the capture setup of the reset view (#111): camera count and camera positions.
+        /// The default implementation (always null) keeps other implementers (VR2Gather) compiling.
+        /// </summary>
+        string GetCaptureConfig() => null;
+        /// <summary>
         /// Find the head in the most recent point cloud (#106).
         /// Returns null if there is nothing to measure (no point cloud yet, or an empty one).
         /// May be called from any thread. octreeVoxelization: see HeadDetection.Detect().

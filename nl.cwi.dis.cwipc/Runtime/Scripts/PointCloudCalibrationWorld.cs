@@ -43,6 +43,9 @@ namespace Cwipc
         [Tooltip("Width of the floor's lines (metres)")]
         public float floorLineWidthMetres = 0.01f;
 
+        [Tooltip("Length of the lines that show a capture camera's viewing direction (metres)")]
+        public float cameraViewLineMetres = 0.6f;
+
         [Header("Instruction panel")]
         [Tooltip("Minimum size of the instruction panel (metres); it grows with the text")]
         public Vector2 panelSizeMetres = new Vector2(1.6f, 0.45f);
@@ -81,7 +84,9 @@ namespace Cwipc
         readonly Dictionary<GameObject, int> savedLayers = new Dictionary<GameObject, int>();
         readonly List<LineRenderer> floorLines = new List<LineRenderer>();
         readonly List<Material> materials = new List<Material>();
-        Material lineMaterial, wallMaterial, panelMaterial;
+        Material lineMaterial, wallMaterial, panelMaterial, cameraMaterial;
+        Transform camerasRoot;
+        int shownCameraSetupKey = -1;
         Transform panel;
         Transform panelBackground;
         TextMesh panelText;
@@ -107,6 +112,10 @@ namespace Cwipc
             lineMaterial = NewMaterial();
             wallMaterial = NewMaterial();
             panelMaterial = NewMaterial();
+            cameraMaterial = NewMaterial();
+            cameraMaterial.color = new Color(0.15f, 0.15f, 0.15f);
+            camerasRoot = new GameObject("CaptureCameras").transform;
+            camerasRoot.SetParent(calibrationWorldRoot, false);
             BuildFloor();
             BuildWall();
             BuildPanel();
@@ -188,6 +197,7 @@ namespace Cwipc
             float step = colorChangeSeconds > 0 ? deltaTime / colorChangeSeconds : 1;
             happiness = deltaTime > 0 ? Mathf.MoveTowards(happiness, target, step * Mathf.Max(1, Mathf.Abs(target - happiness))) : target;
             ApplyColors(happiness / (ResetViewWording.HappinessLevels - 1));
+            UpdateCameraMarkers();
             UpdatePanelText();
             UpdatePanelPosition(deltaTime);
         }
@@ -304,6 +314,73 @@ namespace Cwipc
             // Face the participant (horizontally).
             Vector3 toHmd = new Vector3(p.x - spot.x, 0, p.y - spot.y);
             if (toHmd.sqrMagnitude > 1e-6f) panel.localRotation = Quaternion.LookRotation(-toHmd, Vector3.up);
+        }
+
+        // ── Capture cameras ─────────────────────────────────────────────────────────
+
+        /// <summary>Show the capture cameras of the reset view's capture setup; rebuilt when the setup changes
+        /// (it is read from the capturer, which may only be running some time after the reset view began).</summary>
+        void UpdateCameraMarkers()
+        {
+            if (resetView == null || camerasRoot == null) return;
+            CaptureSetup setup = resetView.captureSetup;
+            int n = setup.cameraPositionsInCapture?.Length ?? 0;
+            int key = n * 2 + (resetView.CaptureSetupFromCapturer ? 1 : 0);
+            if (key == shownCameraSetupKey) return;
+            shownCameraSetupKey = key;
+            foreach (Transform child in camerasRoot) Destroy(child.gameObject);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 position = setup.cameraPositionsInCapture[i];
+                Vector3 forward = setup.cameraForwardsInCapture != null && i < setup.cameraForwardsInCapture.Length ?
+                    setup.cameraForwardsInCapture[i] : -new Vector3(position.x, 0, position.z);
+                // A camera outside the calibration wall is shown on the inside of the wall, in the same direction.
+                Vector2 xz = new Vector2(position.x, position.z);
+                float inside = worldRadiusMetres - 0.2f;
+                if (xz.magnitude > inside) xz = xz.normalized * inside;
+                BuildCameraMarker(i, new Vector3(xz.x, position.y, xz.y), forward);
+            }
+            SetLayerRecursively(camerasRoot.gameObject, CalibrationLayer);
+        }
+
+        void BuildCameraMarker(int index, Vector3 position, Vector3 forward)
+        {
+            var marker = new GameObject($"Camera {index}").transform;
+            marker.SetParent(camerasRoot, false);
+            marker.localPosition = position;
+            if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
+            Vector3 up = Mathf.Abs(Vector3.Dot(forward.normalized, Vector3.up)) > 0.99f ? Vector3.forward : Vector3.up;
+            marker.localRotation = Quaternion.LookRotation(forward, up);
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.name = "Body";
+            Destroy(body.GetComponent<Collider>());
+            body.transform.SetParent(marker, false);
+            body.transform.localScale = new Vector3(0.12f, 0.05f, 0.07f);
+            var mr = body.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = cameraMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            // Four lines along the edges of the field of view (about 75 x 60 degrees), in the marker's coordinates.
+            float l = cameraViewLineMetres;
+            float hx = Mathf.Tan(37.5f * Mathf.Deg2Rad) * l, hy = Mathf.Tan(30f * Mathf.Deg2Rad) * l;
+            var corners = new[] { new Vector3(-hx, -hy, l), new Vector3(hx, -hy, l), new Vector3(hx, hy, l), new Vector3(-hx, hy, l) };
+            for (int c = 0; c < 4; c++)
+            {
+                var go = new GameObject($"View {c}");
+                go.transform.SetParent(marker, false);
+                var line = go.AddComponent<LineRenderer>();
+                line.useWorldSpace = false;
+                line.positionCount = 2;
+                line.SetPositions(new[] { Vector3.zero, corners[c] });
+                line.widthMultiplier = 0.005f;
+                line.material = lineMaterial;
+                line.startColor = new Color(1, 1, 1, 0.8f);
+                line.endColor = new Color(1, 1, 1, 0.1f);
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+            }
         }
 
         // ── Building ────────────────────────────────────────────────────────────────

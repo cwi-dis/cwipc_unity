@@ -25,7 +25,9 @@ namespace Cwipc
         public PointCloudSelfCalibration selfCalibration;
         [Tooltip("The HMD camera (Main Camera under the XR Origin's Camera Offset)")]
         public Transform hmd;
-        [Tooltip("The capture setup (for now set by hand)")]
+        [Tooltip("Read the capture setup (cameras) from the capturer's configuration on this GameObject, when it has one")]
+        public bool readCaptureSetupFromCapturer = true;
+        [Tooltip("The capture setup: read from the capturer if possible, otherwise as set here")]
         public CaptureSetup captureSetup = new CaptureSetup { cameraCount = 4 };
         [Tooltip("The rules and their tolerances")]
         public ResetViewRules rules = new ResetViewRules();
@@ -50,6 +52,7 @@ namespace Cwipc
         [SerializeField] ResetViewEnding ending;
 
         float resetViewBeginTime;
+        bool captureSetupRead;
         float lastProcessedBodyTime = -1;
 
         /// <summary>A reset view is in progress.</summary>
@@ -127,8 +130,30 @@ namespace Cwipc
             else if (rules.ShouldGiveUp(Knowledge, resetViewBeginTime, now)) EndResetView(ResetViewEnding.ComputerGaveUp);
         }
 
+        /// <summary>The capture setup was read from the capturer (rather than set by hand).</summary>
+        public bool CaptureSetupFromCapturer => captureSetupRead;
+
+        void TryReadCaptureSetup()
+        {
+            if (captureSetupRead || !readCaptureSetupFromCapturer) return;
+            var provider = GetComponent<IPointCloudPositionProvider>();
+            CaptureSetup? setup = CaptureConfig.FromJson(provider?.GetCaptureConfig());
+            if (!setup.HasValue) return;
+            captureSetup = setup.Value;
+            captureSetupRead = true;
+#if !VRT_WITHOUT_STATS
+            if (writeStats)
+            {
+                Vector3 c = captureSetup.primaryCameraPositionInCapture;
+                Statistics.Output(nameof(PointCloudResetView), $"capture_setup=read, camera_count={captureSetup.cameraCount}, " +
+                    $"camera_x={Statistics.Num(c.x, 3)}, camera_y={Statistics.Num(c.y, 3)}, camera_z={Statistics.Num(c.z, 3)}");
+            }
+#endif
+        }
+
         void UpdateKnowledge(float now)
         {
+            TryReadCaptureSetup();
             ResetViewKnowledge k = Knowledge;
             if (IsHmdTracked()) k.hmdTracked.Confirm(now);
 

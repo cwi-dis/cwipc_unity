@@ -92,6 +92,10 @@ namespace Cwipc
         public Vector3 targetPositionInCapture;
         [Tooltip("Position of the primary camera (capture coordinates, Y ignored): the one the participant faces with one camera")]
         public Vector3 primaryCameraPositionInCapture;
+        [Tooltip("Positions of all enabled cameras (capture coordinates), for showing them in the calibration world")]
+        public Vector3[] cameraPositionsInCapture;
+        [Tooltip("Viewing directions of all enabled cameras (capture coordinates), same order")]
+        public Vector3[] cameraForwardsInCapture;
     }
 
     /// <summary>

@@ -24,5 +24,25 @@ namespace Cwipc
             Debug.Log($"{Name()}: Started.");
 
         }
+
+        /// <summary>The capturer's JSON configuration (the cameraconfig, as the capturer uses it), or null (#111).
+        /// Only here: the native call assumes an active source, which a camera capturer is.</summary>
+        public override string GetCaptureConfig()
+        {
+            // Called on the main thread; AsyncOnStop() frees the reader on the worker thread (#82).
+            lock (this)
+            {
+                if (reader == null) return null;
+                try
+                {
+                    return reader.get_config();
+                }
+                catch (CwipcException e)
+                {
+                    Debug.LogWarning($"{Name()}: get_config failed: {e.Message}");
+                    return null;
+                }
+            }
+        }
     }
 }
