@@ -96,6 +96,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CalibrationStatusDisplay
   calibration: {fileID: 2370602175319951666}
   resetView: {fileID: 6292056727319092427}
+  calibrationWorld: {fileID: 766861509440889248}
   hmd: {fileID: 7046183295713798224}
   textOffset: {x: 0, y: -0.15, z: 1}
   characterSize: 0.01
@@ -112,6 +113,7 @@ GameObject:
   - component: {fileID: 5709969477675118899}
   - component: {fileID: 2370602175319951666}
   - component: {fileID: 6292056727319092427}
+  - component: {fileID: 766861509440889248}
   m_Layer: 0
   m_Name: PointCloudPipeline
   m_TagString: Untagged
@@ -287,16 +289,62 @@ MonoBehaviour:
   assumeHmdTrackedWithoutXrDevice: 1
   beginResetViewOnStart: 1
   writeStats: 1
+  begun:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 766861509440889248}
+        m_TargetAssemblyTypeName: Cwipc.PointCloudCalibrationWorld, Cwipc
+        m_MethodName: EnterCalibrationWorld
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   stageChanged:
     m_PersistentCalls:
       m_Calls: []
   ended:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766861509440889248}
+        m_TargetAssemblyTypeName: Cwipc.PointCloudCalibrationWorld, Cwipc
+        m_MethodName: LeaveCalibrationWorld
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   resetViewRunning: 0
   stage: 0
   instructionId: 0
   ending: 0
+--- !u!114 &766861509440889248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2391882678302957417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 377f62ac4c82b4e1da145f3adb122774, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Cwipc::Cwipc.PointCloudCalibrationWorld
+  hmdCamera: {fileID: 7046183295713798229}
+  calibrationLayerName: Calibration
+  calibrationWorldRoot: {fileID: 0}
+  floorRadiusMetres: 2
+  floorRingSpacingMetres: 0.5
+  floorLineWidthMetres: 0.01
+  floorColor: {r: 0.6, g: 0.8, b: 1, a: 0.8}
 --- !u!1 &2942035106827000202
 GameObject:
   m_ObjectHideFlags: 0
@@ -763,6 +811,11 @@ Transform:
 --- !u!4 &7046183295713798224 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2810824659803771849, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
+  m_PrefabInstance: {fileID: 5101202075787525017}
+  m_PrefabAsset: {fileID: 0}
+--- !u!20 &7046183295713798229 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 2810824659803771852, guid: 5553f6bccdc163740a900449b94a4183, type: 3}
   m_PrefabInstance: {fileID: 5101202075787525017}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &8511368928710340876 stripped

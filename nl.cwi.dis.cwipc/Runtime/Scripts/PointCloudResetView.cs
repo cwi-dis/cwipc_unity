@@ -36,6 +36,8 @@ namespace Cwipc
         [Tooltip("Write a stats record when a reset view begins, changes stage or ends")]
         public bool writeStats = true;
 
+        [Tooltip("Called when a reset view begins")]
+        public UnityEvent begun;
         [Tooltip("Called with the new stage when the stage changes")]
         public UnityEvent<ResetViewStage> stageChanged;
         [Tooltip("Called with the ending when a reset view ends")]
@@ -82,6 +84,7 @@ namespace Cwipc
             Instruction = rules.InstructionFor(stage, Knowledge);
             instructionId = Instruction.id;
             WriteStats("begin");
+            begun.Invoke();
             stageChanged.Invoke(stage);
         }
 

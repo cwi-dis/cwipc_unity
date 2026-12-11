@@ -14,6 +14,8 @@ public class CalibrationStatusDisplay : MonoBehaviour
     public PointCloudSelfCalibration calibration;
     [Tooltip("The reset view component (on PointCloudPipeline). Empty: only the calibration is shown")]
     public PointCloudResetView resetView;
+    [Tooltip("The calibration world (on PointCloudPipeline). The text is put on its layer, so it shows in both worlds. Empty: Default layer")]
+    public PointCloudCalibrationWorld calibrationWorld;
     [Tooltip("The HMD camera; the text is placed in front of it")]
     public Transform hmd;
     [Tooltip("Position of the text relative to the HMD (metres): a bit below eye level so it doesn't hide the hands")]
@@ -37,7 +39,9 @@ public class CalibrationStatusDisplay : MonoBehaviour
             text.characterSize = characterSize;
             text.color = Color.white;
             // Always on top: a point cloud being calibrated is always exactly between the eyes and the text.
-            // The legacy text shader takes its depth test from this property.
+            // The legacy text shader takes its depth test from this property. Unity warns that the shader doesn't
+            // declare it, but it works (checked 2026-12-11: set to LessEqual, the point cloud hides the text).
+            if (calibrationWorld != null && calibrationWorld.CalibrationLayer >= 0) go.layer = calibrationWorld.CalibrationLayer;
             go.GetComponent<MeshRenderer>().material.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
         }
         if (text != null) text.gameObject.SetActive(true);
