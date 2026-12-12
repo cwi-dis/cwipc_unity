@@ -61,13 +61,10 @@ jobs:
             gpu: true
             hub-arch: arm64
             hub-sha256: e04d0320daf5df3d460435320222d8f4981f1388ecb0b5b22482ad98a9bbbf85
-          # Intel: as long as cwipc and this package support Intel Macs. It is the only job
-          # that exercises the standard-library-path branch of _load_cwipc_util() on macOS.
-          - arch: intel
-            runner: macos-15-intel
-            project: urp
-            hub-arch: x64
-            hub-sha256: ec2b1cea97ba8c418cd87c9e216294224ac7cee393fa84c6d6b1d98d1f963b92
+          # No Intel job: Homebrew no longer supports macOS 15 on Intel, so installing cwipc
+          # there builds its dependencies from source (two hours, and it failed). Intel Macs are
+          # still supported, just not tested in CI; nothing tests the standard-library-path
+          # branch of _load_cwipc_util() on macOS anymore.
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

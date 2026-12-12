@@ -31,8 +31,8 @@ on this package for its point-cloud pipelines and renderers.
     (e.g. `ProjectSettings.asset`'s `preloadedAssets` during a build). Stage files by name.
 - Tests: EditMode tests in `nl.cwi.dis.cwipc/Tests/Editor` (Test Runner in either development project, or
   `unity command test run --mode editor`). CI (`.github/workflows/ci.yml`) runs them against released
-  cwipc on Linux and Windows (game-ci containers with cwipc in a custom image), macOS arm64 and Intel
-  (URP project), and macOS arm64 with a graphics device (BIRP project); plus a static URP SubShader check.
+  cwipc on Linux and Windows (game-ci containers with cwipc in a custom image), macOS arm64
+  (URP project; Intel Macs are not tested), and macOS arm64 with a graphics device (BIRP project); plus a static URP SubShader check.
   Anything beyond that — rendering, XR, networking — is still tested by running sample scenes.
 - Some prerecorded-playback samples expect a sibling checkout of the (private) `cwipc-test` repo — see
   `readme.md` for details.

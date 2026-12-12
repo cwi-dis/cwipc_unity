@@ -39,7 +39,7 @@ git config --local core.symlinks true
 
 The package has EditMode tests in `nl.cwi.dis.cwipc/Tests/Editor`. They show up in the development projects only (which list the package under `testables`): open `Window > General > Test Runner`, tab `EditMode`, and `Run All`. They need the native `cwipc` libraries installed.
 
-CI (`.github/workflows/ci.yml`) runs the same tests against the released `cwipc`: in `cwipc_unity_develop_urp` on Linux and Windows (in game-ci's Docker containers, with `cwipc` in a custom image) and on macOS arm64 and Intel, and in `cwipc_unity_develop_birp` on macOS arm64 with a graphics device, so the shaders are really compiled there. The macOS jobs run on `master` and when the workflow is started by hand. A static check (`.github/scripts/check_urp_subshaders.py`) also verifies that every URP SubShader can be skipped in a project without URP.
+CI (`.github/workflows/ci.yml`) runs the same tests against the released `cwipc`: in `cwipc_unity_develop_urp` on Linux and Windows (in game-ci's Docker containers, with `cwipc` in a custom image) and on macOS arm64 (Intel Macs are supported but not tested in CI), and in `cwipc_unity_develop_birp` on macOS arm64 with a graphics device, so the shaders are really compiled there. The macOS jobs run on `master` and when the workflow is started by hand. A static check (`.github/scripts/check_urp_subshaders.py`) also verifies that every URP SubShader can be skipped in a project without URP.
 
 ### Switching between the VR samples in a build
 
