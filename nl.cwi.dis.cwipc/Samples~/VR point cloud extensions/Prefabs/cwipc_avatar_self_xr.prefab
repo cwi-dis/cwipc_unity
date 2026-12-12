@@ -300,6 +300,7 @@ MonoBehaviour:
     armsLoweredMaxPlaneTiltDegrees: 25
     armsLoweredMinHandDistanceMetres: 0.15
     confirmArmsLoweredSeconds: 1
+    confirmMinSamples: 5
   assumeHmdTrackedWithoutXrDevice: 1
   confirmWithoutControllers: 1
   beginResetViewOnStart: 0
@@ -368,20 +369,13 @@ MonoBehaviour:
   hmdCamera: {fileID: 7046183295713798229}
   resetView: {fileID: 6292056727319092427}
   calibrationLayerName: Calibration
-  calibrationWorldRoot: {fileID: 0}
+  calibrationWorldPrefab: {fileID: 622054516504092038, guid: 73cec897566234f5b98a66eed8b802d1, type: 3}
+  captureCameraPrefab: {fileID: 1404982375011471813, guid: 9027fa5e2829c40ae8c800697f095f94, type: 3}
   alsoShowInCalibrationWorld:
   - {fileID: 7046183297370884146}
   - {fileID: 7046183295550539987}
-  worldRadiusMetres: 3
-  wallHeightMetres: 1.1
-  floorRadiusMetres: 2
-  floorRingSpacingMetres: 0.5
-  floorLineWidthMetres: 0.01
-  cameraViewLineMetres: 0.6
-  panelSizeMetres: {x: 1.6, y: 0.45}
   panelMarginMetres: 0.1
   panelHeightMetres: 0.8
-  panelCharacterSize: 0.03
   followAngleDegrees: 30
   followDelaySeconds: 1
   followSpeedDegreesPerSecond: 120
