@@ -195,6 +195,18 @@ namespace Cwipc.Tests
         }
 
         [Test]
+        public void WayOutIsOfferedAfterAWhileInTheSameStage()
+        {
+            var rules = new ResetViewRules { offerWayOutAfterSeconds = 15f };
+            Assert.IsFalse(rules.ShouldOfferWayOut(ResetViewStage.CalibratedButNotAtTarget, 24f, 10f));
+            Assert.IsTrue(rules.ShouldOfferWayOut(ResetViewStage.CalibratedButNotAtTarget, 25f, 10f));
+            // A new stage is progress: the offer goes away again.
+            Assert.IsFalse(rules.ShouldOfferWayOut(ResetViewStage.GoodEnough, 25f, 24.5f));
+            // Not without a tracked HMD: nobody would see it.
+            Assert.IsFalse(rules.ShouldOfferWayOut(ResetViewStage.HmdNotTracked, 100f, 10f));
+        }
+
+        [Test]
         public void ConfirmationFirstAsksForArmsForwardUntilEnoughSamples()
         {
             var rules = new ResetViewRules { confirmMinSamples = 5 };

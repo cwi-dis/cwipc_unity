@@ -79,6 +79,8 @@ namespace Cwipc
         Material wallMaterial, panelMaterial;
         float wallAlpha, panelAlpha;
         Vector2 panelMinimumSize;
+        Transform wayOutCanvas;   // the way-out button's canvas, kept just under the panel's background
+        float wayOutGap;          // distance between the background's lower edge and the canvas's centre
         int shownCameraSetupKey = -1;
         float panelYawDegrees;
         float followTargetYawDegrees;
@@ -109,6 +111,16 @@ namespace Cwipc
                 panelMaterial = parts.panelBackground.material;
                 panelAlpha = panelMaterial.color.a;
                 panelMinimumSize = parts.panelBackground.transform.localScale;
+            }
+            if (parts.wayOutButton != null)
+            {
+                // The button is part of a prefab instantiated at runtime, so it can't be wired to the reset view in the
+                // Inspector: done here.
+                parts.wayOutButton.onClick.AddListener(() => { if (resetView != null) resetView.ParticipantSaysGoodEnough(); });
+                var canvas = parts.wayOutButton.GetComponentInParent<Canvas>(true);
+                wayOutCanvas = canvas != null ? canvas.transform : parts.wayOutButton.transform;
+                wayOutGap = -wayOutCanvas.localPosition.y - panelMinimumSize.y / 2;
+                parts.wayOutButton.gameObject.SetActive(false);
             }
             if (parts.floor != null) floorLines = parts.floor.GetComponentsInChildren<LineRenderer>(true);
             floorLineAlphas = new Vector2[floorLines.Length];
@@ -213,6 +225,11 @@ namespace Cwipc
             if (parts.captureCameras != null && parts.captureCameras.gameObject.activeSelf != placed) parts.captureCameras.gameObject.SetActive(placed);
             UpdatePanelText();
             UpdatePanelPosition(deltaTime);
+            if (parts.wayOutButton != null)
+            {
+                bool offer = resetView != null && resetView.ResetViewRunning && resetView.OfferWayOut;
+                if (parts.wayOutButton.gameObject.activeSelf != offer) parts.wayOutButton.gameObject.SetActive(offer);
+            }
         }
 
         float TargetHappiness()
@@ -280,6 +297,11 @@ namespace Cwipc
             parts.panelBackground.transform.localScale = new Vector3(
                 Mathf.Max(panelMinimumSize.x, textSize.x + 2 * panelMarginMetres),
                 Mathf.Max(panelMinimumSize.y, textSize.y + 2 * panelMarginMetres), 1);
+            if (wayOutCanvas != null)
+            {
+                Vector3 p = wayOutCanvas.localPosition;
+                wayOutCanvas.localPosition = new Vector3(p.x, -(parts.panelBackground.transform.localScale.y / 2 + wayOutGap), p.z);
+            }
         }
 
         /// <summary>The HMD's horizontal viewing direction, as a yaw in the calibration world's coordinates.</summary>

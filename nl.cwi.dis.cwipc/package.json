@@ -8,6 +8,7 @@
 	"unity" : "6000.3",
 	"dependencies" : {
 		"com.unity.inputsystem" : "1.8.1",
+		"com.unity.ugui" : "2.0.0",
 		"com.unity.xr.interaction.toolkit" : "3.3.0"
 	},
 	"samples" : [

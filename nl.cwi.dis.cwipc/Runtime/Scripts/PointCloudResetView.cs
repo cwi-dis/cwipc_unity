@@ -107,6 +107,20 @@ namespace Cwipc
             }
         }
 
+        /// <summary>
+        /// The participant says "good enough" (the way-out button of the calibration world): in guidance and
+        /// confirmation that accepts the current position; in discovery, where there is nothing to accept yet, it gives up.
+        /// </summary>
+        public void ParticipantSaysGoodEnough()
+        {
+            if (!resetViewRunning) return;
+            if (Phase == ResetViewPhase.Guidance || Phase == ResetViewPhase.Confirmation) AcceptCurrentPosition();
+            else ParticipantGivesUp();
+        }
+
+        /// <summary>The participant is offered a way out: no progress for a while (ResetViewRules.ShouldOfferWayOut).</summary>
+        public bool OfferWayOut { get; private set; }
+
         /// <summary>The participant gives up. Possible at any stage.</summary>
         public void ParticipantGivesUp()
         {
@@ -117,6 +131,7 @@ namespace Cwipc
         {
             ending = how;
             resetViewRunning = false;
+            OfferWayOut = false;
             WriteStats("end");
             ended.Invoke(how);
         }
@@ -152,6 +167,9 @@ namespace Cwipc
                 // The instruction can change within a stage (the turning hint).
                 WriteStats("instruction");
             }
+            bool offer = rules.ShouldOfferWayOut(stage, now, stageSinceTime);
+            if (offer && !OfferWayOut) WriteStats("way_out_offered");
+            OfferWayOut = offer;
             if (stage == ResetViewStage.GoodEnough &&
                 (rules.IsConfirmed(Knowledge, now) ||
                  (confirmWithoutControllers && !controllersTracked && rules.IsReadyToConfirm(Knowledge))))

@@ -141,6 +141,8 @@ namespace Cwipc
         public float closeEnoughMetres = 0.5f;
         [Tooltip("The computer gives up after this long")]
         public float giveUpAfterSeconds = 120f;
+        [Tooltip("The participant is offered a way out (\"Good enough\") after this long in the same stage")]
+        public float offerWayOutAfterSeconds = 15f;
 
         [Header("Confirmation: arms lowered")]
         [Tooltip("Both hands at least this far below the HMD")]
@@ -262,6 +264,14 @@ namespace Cwipc
         {
             return k.CalibrationFitUsable;
         }
+
+        /// <summary>
+        /// Offer the participant a way out (#110 addition of 2026-12-13, Jack's idea): after offerWayOutAfterSeconds in
+        /// the same stage, without progress. A new stage counts as progress, so the offer disappears again. Not while
+        /// the HMD isn't tracked: nobody can see the offer then.
+        /// </summary>
+        public bool ShouldOfferWayOut(ResetViewStage stage, float now, float stageSinceTime) =>
+            stage != ResetViewStage.HmdNotTracked && now - stageSinceTime >= offerWayOutAfterSeconds;
 
         /// <summary>
         /// Confirmation, after the first step (#110 addition of 2026-12-12, Jack's procedure): at the target the

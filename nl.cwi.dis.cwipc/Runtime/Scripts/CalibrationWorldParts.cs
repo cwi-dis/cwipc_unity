@@ -23,5 +23,7 @@ namespace Cwipc
         public Renderer panelBackground;
         [Tooltip("The panel's text")]
         public TextMesh panelText;
+        [Tooltip("The way-out button (\"Good enough\"), shown under the panel when the participant makes no progress for a while. Needs an EventSystem with XRUIInputModule in the scene")]
+        public UnityEngine.UI.Button wayOutButton;
     }
 }
