@@ -33,7 +33,7 @@ namespace Cwipc
         public ResetViewRules rules = new ResetViewRules();
         [Tooltip("Without an XR head device (desktop, simulator) count the HMD as tracked")]
         public bool assumeHmdTrackedWithoutXrDevice = true;
-        [Tooltip("Without tracked controllers, good enough needs no confirmation (it can't be given)")]
+        [Tooltip("Without tracked controllers, lowering the arms can't be seen: confirmation ends as soon as the fit has its samples from the target")]
         public bool confirmWithoutControllers = true;
         [Tooltip("Begin a reset view at Start (until the triggers are wired)")]
         public bool beginResetViewOnStart = false;
@@ -58,6 +58,7 @@ namespace Cwipc
         bool captureSetupRead;
         float lastProcessedBodyTime = -1;
         ArmsPoseKind armsPose;
+        int confirmationSampleBase;
         bool controllersTracked;
 
         /// <summary>A reset view is in progress.</summary>
@@ -132,18 +133,14 @@ namespace Cwipc
             }
             ResetViewStage newStage = rules.Stage(Knowledge, captureSetup, stage);
             if (newStage != stage) stageSinceTime = now;
+            // Confirmation counts the samples the fit takes in from here (arms forward at the target), anew for every
+            // confirmation stage.
+            int usedSamples = selfCalibration != null ? selfCalibration.UsedSampleCount : 0;
+            if (newStage == ResetViewStage.GoodEnough && stage != ResetViewStage.GoodEnough) confirmationSampleBase = usedSamples;
+            Knowledge.samplesDuringConfirmation = newStage == ResetViewStage.GoodEnough ? usedSamples - confirmationSampleBase : 0;
             InstructionId previousInstruction = instructionId;
             Instruction = rules.InstructionFor(newStage, Knowledge, now, stageSinceTime);
             instructionId = Instruction.id;
-            if (newStage == ResetViewStage.GoodEnough && stage != ResetViewStage.GoodEnough)
-            {
-                // A new confirmation stage: the arms have to be seen up (looking at the hands) before lowering counts.
-                Knowledge.armsRaisedDuringConfirmation = false;
-            }
-            if (newStage == ResetViewStage.GoodEnough && armsPose == ArmsPoseKind.NotLowered)
-            {
-                Knowledge.armsRaisedDuringConfirmation = true;
-            }
             if (newStage != stage)
             {
                 stage = newStage;
@@ -156,7 +153,8 @@ namespace Cwipc
                 WriteStats("instruction");
             }
             if (stage == ResetViewStage.GoodEnough &&
-                (rules.IsConfirmed(Knowledge, now) || (confirmWithoutControllers && !controllersTracked)))
+                (rules.IsConfirmed(Knowledge, now) ||
+                 (confirmWithoutControllers && !controllersTracked && rules.IsReadyToConfirm(Knowledge))))
             {
                 EndResetView(rules.ConfirmedEnding(Knowledge));
             }
@@ -291,7 +289,7 @@ namespace Cwipc
             ResetViewKnowledge k = Knowledge;
             string msg = $"reset_view={reason}, phase={Phase}, stage={stage}, instruction={Instruction.id}, waiting={Instruction.waiting}, ending={ending}, " +
                 $"hmd_tracked={k.hmdTracked}, seen={k.participantSeenInCapture}, body_forward={k.bodyForwardDetected}, " +
-                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, arms_lowered={k.armsLowered}, close_enough={k.closeEnoughAccepted}, " +
+                $"fit={k.calibrationFitAgreed}, still={k.participantStandingStill}, arms_lowered={k.armsLowered}, confirm_samples={k.samplesDuringConfirmation}, close_enough={k.closeEnoughAccepted}, " +
                 $"seconds={Statistics.Num(Time.time - resetViewBeginTime, 1)}";
             if (k.CalibrationFitUsable)
             {

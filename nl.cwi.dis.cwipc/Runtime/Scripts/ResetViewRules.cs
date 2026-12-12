@@ -70,6 +70,9 @@ namespace Cwipc
         KeepArmsForwardAndTurnSlowly,
         WalkToTarget,
         TurnTowardsCamera,
+        /// <summary>Confirmation, first step: arms forward at the target, so the fit gets samples from here.</summary>
+        HoldArmsForwardAtTarget,
+        /// <summary>Confirmation, second step: enough samples from here; check, and lower the arms if happy.</summary>
         CheckHandsThenLowerArms,
         Done,
     }
@@ -148,6 +151,8 @@ namespace Cwipc
         public float armsLoweredMinHandDistanceMetres = 0.15f;
         [Tooltip("The arms have to stay lowered this long to confirm")]
         public float confirmArmsLoweredSeconds = 1f;
+        [Tooltip("Samples the fit must take in at the target (arms forward) before lowering the arms counts")]
+        public int confirmMinSamples = 5;
 
         public static ResetViewPhase PhaseOf(ResetViewStage stage)
         {
@@ -223,7 +228,8 @@ namespace Cwipc
                     instruction = new Instruction(InstructionKind.MoveParticipant, InstructionId.TurnTowardsCamera);
                     break;
                 case ResetViewStage.GoodEnough:
-                    instruction = new Instruction(InstructionKind.ParticipantConfirms, InstructionId.CheckHandsThenLowerArms);
+                    instruction = new Instruction(InstructionKind.ParticipantConfirms,
+                        IsReadyToConfirm(k) ? InstructionId.CheckHandsThenLowerArms : InstructionId.HoldArmsForwardAtTarget);
                     break;
                 default:
                     return new Instruction(InstructionKind.Done, InstructionId.Done);
@@ -258,13 +264,20 @@ namespace Cwipc
         }
 
         /// <summary>
-        /// The participant confirmed: in the confirmation stage they first had their arms not lowered (to look at their
-        /// hands), then lowered them and kept them down long enough. Raising first matters: participants usually
-        /// arrive with their arms down, and that shouldn't count as a confirmation.
+        /// Confirmation, after the first step (#110 addition of 2026-12-12, Jack's procedure): at the target the
+        /// participant held the arms forward long enough for the fit to take in confirmMinSamples samples from here.
+        /// Samples from a second position correct a fit that agreed on samples from one pose only (seen live: 20 degrees
+        /// off), and while the participant keeps the arms forward the fit keeps improving.
+        /// </summary>
+        public bool IsReadyToConfirm(ResetViewKnowledge k) => k.samplesDuringConfirmation >= confirmMinSamples;
+
+        /// <summary>
+        /// The participant confirmed: ready to confirm (arms held forward at the target), then the arms lowered and kept
+        /// down long enough. Arms down before that don't count: participants usually arrive with their arms down.
         /// </summary>
         public virtual bool IsConfirmed(ResetViewKnowledge k, float now)
         {
-            return k.armsRaisedDuringConfirmation &&
+            return IsReadyToConfirm(k) &&
                 k.armsLowered.state == FactState.Known &&
                 now - k.armsLoweredSinceTime >= confirmArmsLoweredSeconds;
         }

@@ -78,6 +78,8 @@ namespace Cwipc
         public bool HmdStill => hmdStill;
         /// <summary>The current estimate, null before the first sample.</summary>
         public CalibrationEstimate? Estimate { get; private set; }
+        /// <summary>How many samples the fit has taken in so far (status Used). The reset view counts the new ones during confirmation.</summary>
+        public int UsedSampleCount { get; private set; }
 
         /// <summary>Forget all samples and put the transform back to identity.</summary>
         public void ResetFit()
@@ -139,6 +141,7 @@ namespace Cwipc
             lastStatus = Classify(body, ref sample);
             if (lastStatus == SampleStatus.Used)
             {
+                UsedSampleCount++;
                 fit.Add(sample);
                 Estimate = fit.Estimate(agreed);
                 if (Estimate.HasValue)

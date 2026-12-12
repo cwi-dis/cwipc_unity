@@ -104,8 +104,8 @@ namespace Cwipc
         public Fact armsLowered;
         /// <summary>Since when armsLowered has been Known.</summary>
         public float armsLoweredSinceTime;
-        /// <summary>In the current confirmation stage the arms were seen not lowered (looking at the hands).</summary>
-        public bool armsRaisedDuringConfirmation;
+        /// <summary>Samples the fit took in during the current confirmation stage: the participant held the arms forward at the target.</summary>
+        public int samplesDuringConfirmation;
 
         /// <summary>Forget everything about the participant. The fit is not forgotten (it doesn't depend on the reset view).</summary>
         public void ForgetParticipant()
@@ -115,7 +115,7 @@ namespace Cwipc
             bodyForwardDetected.Forget();
             participantStandingStill.Forget();
             armsLowered.Forget();
-            armsRaisedDuringConfirmation = false;
+            samplesDuringConfirmation = 0;
             closestDistanceToTargetMetres = float.PositiveInfinity;
             lastProgressTime = 0;
             closeEnoughAccepted = false;

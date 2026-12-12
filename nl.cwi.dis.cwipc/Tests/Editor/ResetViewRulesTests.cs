@@ -191,21 +191,32 @@ namespace Cwipc.Tests
             Assert.AreEqual(ResetViewPhase.Confirmation, ResetViewRules.PhaseOf(ResetViewStage.GoodEnough));
             var rules = new ResetViewRules();
             Instruction i = rules.InstructionFor(ResetViewStage.GoodEnough, Knowledge(fit: true));
-            Assert.AreEqual(InstructionId.CheckHandsThenLowerArms, i.id);
             Assert.AreEqual(InstructionKind.ParticipantConfirms, i.kind);
         }
 
         [Test]
-        public void ConfirmationNeedsArmsUpFirstThenLoweredLongEnough()
+        public void ConfirmationFirstAsksForArmsForwardUntilEnoughSamples()
         {
-            var rules = new ResetViewRules { confirmArmsLoweredSeconds = 1f };
+            var rules = new ResetViewRules { confirmMinSamples = 5 };
             var k = Knowledge(fit: true);
-            // Arrived with the arms down: not a confirmation.
+            Assert.AreEqual(InstructionId.HoldArmsForwardAtTarget, rules.InstructionFor(ResetViewStage.GoodEnough, k).id);
+            k.samplesDuringConfirmation = 4;
+            Assert.AreEqual(InstructionId.HoldArmsForwardAtTarget, rules.InstructionFor(ResetViewStage.GoodEnough, k).id);
+            k.samplesDuringConfirmation = 5;
+            Assert.AreEqual(InstructionId.CheckHandsThenLowerArms, rules.InstructionFor(ResetViewStage.GoodEnough, k).id);
+        }
+
+        [Test]
+        public void ConfirmationNeedsSamplesFirstThenArmsLoweredLongEnough()
+        {
+            var rules = new ResetViewRules { confirmArmsLoweredSeconds = 1f, confirmMinSamples = 5 };
+            var k = Knowledge(fit: true);
+            // Arms down all the time at the target, so no samples: not a confirmation, however long.
             k.armsLowered.Confirm(10f);
-            k.armsLoweredSinceTime = 8f;
+            k.armsLoweredSinceTime = 2f;
             Assert.IsFalse(rules.IsConfirmed(k, 10f));
-            // Looked at the hands, then lowered them: only after the hold time.
-            k.armsRaisedDuringConfirmation = true;
+            // Held the arms forward long enough for the samples, then lowered them: only after the hold time.
+            k.samplesDuringConfirmation = 5;
             k.armsLoweredSinceTime = 9.5f;
             Assert.IsFalse(rules.IsConfirmed(k, 10f));
             Assert.IsTrue(rules.IsConfirmed(k, 10.6f));

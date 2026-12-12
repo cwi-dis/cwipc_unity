@@ -20,8 +20,9 @@ namespace Cwipc
                 case InstructionId.KeepArmsForwardAndTurnSlowly: return "Keep your arms forward\nand turn slowly";
                 case InstructionId.WalkToTarget: return "Walk to the centre\nof the circles";
                 case InstructionId.TurnTowardsCamera: return "Turn towards the camera";
+                case InstructionId.HoldArmsForwardAtTarget: return "Hold both arms forward";
                 case InstructionId.CheckHandsThenLowerArms:
-                    return "Look at your hands:\nare the controllers in them?\n<size=32>Yes: lower your arms.\nNo: hold both arms forward for a while.</size>";
+                    return "Controllers in your\npoint cloud hands?\n<size=32>Yes: lower your arms.\nNo: keep holding them forward.</size>";
                 case InstructionId.Done: return "Done!";
                 default: return id.ToString();
             }
