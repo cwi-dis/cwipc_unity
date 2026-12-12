@@ -35,7 +35,7 @@ namespace Cwipc
         public string calibrationLayerName = "Calibration";
         [Tooltip("The calibration world prefab (cwipc_calibration_world): wall, floor, instruction panel. Instantiated under this GameObject")]
         public CalibrationWorldParts calibrationWorldPrefab;
-        [Tooltip("One capture camera (cwipc_capture_camera): copied for each camera of the capture setup, looking along its +Z")]
+        [Tooltip("One capture camera (cwipc_capture_camera): copied for each camera of the capture setup; its origin is the lens, looking along +Z")]
         public GameObject captureCameraPrefab;
         [Tooltip("Objects whose renderers are also shown in the calibration world, for example the controllers (with their ray lines)")]
         public Transform[] alsoShowInCalibrationWorld = new Transform[0];
@@ -364,6 +364,7 @@ namespace Cwipc
                 marker.name = $"Camera {i}";
                 marker.transform.localPosition = new Vector3(xz.x, position.y, xz.y);
                 marker.transform.localRotation = Quaternion.LookRotation(forward, up);
+                if (marker.TryGetComponent(out CaptureCameraMarker m)) m.SetNumber(i + 1);
             }
             SetLayerRecursively(camerasRoot.gameObject, CalibrationLayer);
         }
