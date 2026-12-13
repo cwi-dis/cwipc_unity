@@ -2,12 +2,12 @@
 
 ## [unreleased]
 
-- Completely reworked self-calibration of point clouds: the point cloud is fitted to the HMD automatically, and a calibration world guides the participant to a good capture position (#108)
-- `ViewAdjust`'s old point cloud alignment is deprecated (#116)
-- `PointCloudRenderer` draws on its GameObject's layer
-- `source.get_config()` no longer returns garbage after the JSON
-- The prerecorded reader stops its tile readers when it is stopped, so no more false drops at the end of a session (#105)
-- Numbers in stats records no longer depend on the locale, checked in CI (#98)
+## [8.3.3] - 2026-12-13
+
+- Completely reworked self-calibration of point clouds: the point cloud is fitted to the HMD automatically, and a calibration world guides the participant to a good capture position. `ViewAdjust`'s old point cloud alignment is deprecated (#108, #116)
+- Statistics: no more false drops at the end of a session from prerecorded readers, and numbers no longer depend on the locale (#105, #98)
+- Various minor bugs fixed (`PointCloudRenderer` draws on its GameObject's layer, `source.get_config()` no longer returns garbage)
+- Still uses cwipc 8.3.1
 
 ## [8.3.2] - 2026-12-08
 
