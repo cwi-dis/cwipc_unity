@@ -51,5 +51,43 @@ namespace Cwipc.Tests
                 Assert.That(errors, Is.Empty, "errors logged:\n" + string.Join("\n", errors));
             }
         }
+
+        /// <summary>
+        /// The prerecorded reader has no thread of its own, only its tile readers do. StopAndWait()
+        /// must stop those too, and close their output queues: it used to return at once with
+        /// "No thread", leaving them running after their consumers had stopped (#105).
+        /// </summary>
+        [Test]
+        public void PrerecordedReaderStopAndWaitStopsItsTileReaders()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cwipc_unity_test_" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(dir);
+            var outQueue = new QueueThreadSafe("AsyncReaderTests.prerecordedOut", 2, true);
+            AsyncPrerecordedReader reader = null;
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(dir, $"pc{i}.ply"),
+                        "ply\nformat ascii 1.0\nelement vertex 3\n" +
+                        "property float x\nproperty float y\nproperty float z\n" +
+                        "property uchar red\nproperty uchar green\nproperty uchar blue\n" +
+                        "end_header\n0 0 0 255 0 0\n0.1 0 0 0 255 0\n0 0.1 0 0 0 255\n");
+                }
+                reader = new AsyncPrerecordedReader(dir, 0, 15, outQueue);
+                System.Threading.Thread.Sleep(300);
+                var timer = Stopwatch.StartNew();
+                reader.StopAndWait();
+                long stopMs = timer.ElapsedMilliseconds;
+                Assert.IsTrue(outQueue.IsClosed(), "StopAndWait() didn't stop the tile reader (its output queue is still open)");
+                Assert.Less(stopMs, 4000, $"StopAndWait() took {stopMs} ms");
+            }
+            finally
+            {
+                reader?.StopAndWait();
+                outQueue.Close(); // frees what's left in it
+                System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }

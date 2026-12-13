@@ -187,6 +187,20 @@ namespace Cwipc
         }
 
         /// <summary>
+        /// This reader has no thread of its own: its tile readers do the work. AsyncWorker.StopAndWait()
+        /// would return at once ("No thread") without even calling Stop(), so the tile readers kept running
+        /// after their consumers had stopped, and reported drops (#105). Stop them, and wait for each.
+        /// </summary>
+        public override void StopAndWait()
+        {
+            Stop();
+            foreach (var tr in tileReaders)
+            {
+                tr.StopAndWait();
+            }
+        }
+
+        /// <summary>
         /// Report current timestamp to subclass.
         ///
         /// This is a gross hack. The prerecorded reader needs this information to report to the
