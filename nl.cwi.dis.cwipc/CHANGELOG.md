@@ -7,6 +7,7 @@
 - `PointCloudRenderer` draws on its GameObject's layer
 - `source.get_config()` no longer returns garbage after the JSON
 - The prerecorded reader stops its tile readers when it is stopped, so no more false drops at the end of a session (#105)
+- Numbers in stats records no longer depend on the locale, checked in CI (#98)
 
 ## [8.3.2] - 2026-12-08
 

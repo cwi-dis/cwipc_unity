@@ -458,7 +458,7 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
             float correctionXZ = new Vector2(delta.x, delta.z).magnitude;
             float correctionRotation = Mathf.DeltaAngle(startOffsetRotationY, cameraOffset.transform.localEulerAngles.y);
 #if !VRT_WITHOUT_STATS
-            Statistics.Output(Name(), $"reset_view=done, correction_xz_m={correctionXZ:F3}, correction_y_m={delta.y:F3}, correction_rot_deg={correctionRotation:F1}");
+            Statistics.Output(Name(), $"reset_view=done, correction_xz_m={Statistics.Num(correctionXZ, 3)}, correction_y_m={Statistics.Num(delta.y, 3)}, correction_rot_deg={Statistics.Num(correctionRotation, 1)}");
 #endif
         }
         else

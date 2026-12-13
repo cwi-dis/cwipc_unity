@@ -37,6 +37,9 @@ jobs:
       # shader compile errors (#55). Unity itself only reports that with a graphics device.
       - name: URP SubShaders can be skipped without URP
         run: python3 .github/scripts/check_urp_subshaders.py nl.cwi.dis.cwipc
+      # Numbers in stats records must not depend on the locale: Statistics.Num(), not {x:F2} (#98).
+      - name: Stats records are locale-independent
+        run: python3 .github/scripts/check_stats_locale.py nl.cwi.dis.cwipc
 
   test-macos:
     name: EditMode tests (macOS ${{ matrix.arch }}, ${{ matrix.project }})
