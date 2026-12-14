@@ -40,6 +40,16 @@ namespace Cwipc
         [Tooltip("Write a stats record when a reset view begins, changes stage or ends")]
         public bool writeStats = true;
 
+        [Header("Quick check and quick re-fit (#119)")]
+        [Tooltip("The quick check passes if the point cloud head is at most this far (metres, horizontally, median) from the HMD. Measured: under 0.1 when right, 0.7 and more after a re-centre")]
+        public float quickCheckMaxDistance = 0.25f;
+        [Tooltip("Head detections the quick check takes before it decides")]
+        public int quickCheckDetections = 5;
+        [Tooltip("Seconds the quick check waits for its detections; without them (the participant isn't in the capture area) the full reset view starts")]
+        public float quickCheckTimeoutSeconds = 5f;
+        [Tooltip("Seconds the quick re-fit waits for an agreed fit; then the full reset view starts")]
+        public float quickRefitTimeoutSeconds = 20f;
+
         [Tooltip("Called when a reset view begins")]
         public UnityEvent begun;
         [Tooltip("Called with the new stage when the stage changes")]
@@ -73,14 +83,191 @@ namespace Cwipc
         /// giving up (the participant stood in the right place when they put on the HMD); only recorded for now.</summary>
         public Pose HmdPoseAtResetViewBegin { get; private set; }
 
+        /// <summary>What runs instead of a full reset view when there is a calibration (#119; terms as in the decided
+        /// comment there).</summary>
+        public enum QuickState
+        {
+            None,
+            /// <summary>Quick check (new scene, remembered calibration): compares the point cloud head, with the
+            /// calibration, with the HMD. Asks nothing of the participant.</summary>
+            Check,
+            /// <summary>Quick re-fit: a new fit from scratch, the instruction (arms forward) in the normal scene.</summary>
+            Refit,
+        }
+
+        [SerializeField] QuickState quickState;
+        float quickBeginTime;
+        readonly System.Collections.Generic.List<float> quickCheckDistances = new System.Collections.Generic.List<float>();
+        bool checkWhenHeadsetWorn;
+
+        /// <summary>A quick check or quick re-fit is in progress (#119).</summary>
+        public QuickState Quick => quickState;
+        /// <summary>A quick re-fit is in progress: a presentation shows Instruction, without the calibration world.</summary>
+        public bool QuickRefitRunning => quickState == QuickState.Refit;
+
         void Start()
         {
             if (beginResetViewOnStart) BeginResetView();
+            // A calibration remembered from the previous scene: check it once the headset is on (and set the view).
+            else if (selfCalibration != null && selfCalibration.RestoredCalibration) checkWhenHeadsetWorn = true;
         }
 
-        /// <summary>Begin a reset view. Forgets what was known about the participant, keeps the fit.</summary>
+        bool HasAgreedCalibration => selfCalibration != null && selfCalibration.Estimate.HasValue && selfCalibration.Estimate.Value.agreed;
+
+        /// <summary>
+        /// The headset was put on (#119): with an agreed calibration a quick re-fit, without one a full reset view.
+        /// Always a re-fit, never a check: the runtime re-centres the tracking space when the headset is put on (Quest
+        /// via Link, LOCAL_FLOOR: the HMD ends up at the origin facing forward), which turns the old fit around the
+        /// participant's head, so a head-only check can't see it. Ignored while a reset view or quick re-fit runs.
+        /// </summary>
+        public void HeadsetPutOn()
+        {
+            checkWhenHeadsetWorn = false;
+            if (resetViewRunning || quickState == QuickState.Refit) return;
+            if (HasAgreedCalibration) BeginQuickRefit();
+            else BeginResetView();
+        }
+
+        /// <summary>
+        /// Quick check of a calibration remembered from an earlier scene (#119): the point cloud head against the HMD.
+        /// Passes: the view is set (ended, QuickCheckPassed). Fails: quick re-fit. No head seen: full reset view.
+        /// </summary>
+        void BeginQuickCheck()
+        {
+            checkWhenHeadsetWorn = false;
+            if (resetViewRunning || quickState != QuickState.None) return;
+            if (!HasAgreedCalibration)
+            {
+                BeginResetView();
+                return;
+            }
+            quickState = QuickState.Check;
+            quickBeginTime = Time.time;
+            quickCheckDistances.Clear();
+            lastProcessedBodyTime = selfCalibration.LastBodyTime;
+            WriteQuickStats("quick_check=begin");
+        }
+
+        void BeginQuickRefit()
+        {
+            quickState = QuickState.Refit;
+            quickBeginTime = Time.time;
+            ending = ResetViewEnding.None;
+            selfCalibration.ResetFit();
+            Instruction = new Instruction(InstructionKind.HelpComputerLearn, InstructionId.StandStillWithArmsForward);
+            instructionId = Instruction.id;
+            WriteQuickStats("quick_refit=begin");
+        }
+
+        /// <summary>A quick check or quick re-fit ended with a calibration: ended is invoked like for a reset view,
+        /// so the view is set (ViewAdjust) the same way.</summary>
+        void EndQuick(ResetViewEnding how)
+        {
+            quickState = QuickState.None;
+            ending = how;
+            ended.Invoke(how);
+        }
+
+        void UpdateQuick(float now)
+        {
+            if (quickState == QuickState.Check)
+            {
+                if (selfCalibration.LastBodyTime > lastProcessedBodyTime)
+                {
+                    lastProcessedBodyTime = selfCalibration.LastBodyTime;
+                    if (selfCalibration.TryHeadToHmd(out Vector3 d)) quickCheckDistances.Add(new Vector2(d.x, d.z).magnitude);
+                }
+                if (quickCheckDistances.Count >= quickCheckDetections)
+                {
+                    float median = Median(quickCheckDistances);
+                    if (median <= quickCheckMaxDistance)
+                    {
+                        WriteQuickStats($"quick_check=passed, distance_m={Num(median, 3)}");
+                        EndQuick(ResetViewEnding.QuickCheckPassed);
+                    }
+                    else
+                    {
+                        WriteQuickStats($"quick_check=failed, distance_m={Num(median, 3)}");
+                        BeginQuickRefit();
+                    }
+                }
+                else if (now - quickBeginTime > quickCheckTimeoutSeconds)
+                {
+                    WriteQuickStats($"quick_check=no_head, head_detections={quickCheckDistances.Count}");
+                    quickState = QuickState.None;
+                    BeginResetView();
+                }
+            }
+            else if (quickState == QuickState.Refit)
+            {
+                if (HasAgreedCalibration)
+                {
+                    WriteQuickStats("quick_refit=done");
+                    EndQuick(ResetViewEnding.QuickRefitDone);
+                }
+                else if (now - quickBeginTime > quickRefitTimeoutSeconds)
+                {
+                    WriteQuickStats("quick_refit=timeout");
+                    quickState = QuickState.None;
+                    BeginResetView();
+                }
+            }
+        }
+
+        /// <summary>
+        /// The seat (#119): the spot where the participant should stand (the target) and the direction they should face
+        /// there (towards the primary camera), through the calibration, in world coordinates. ViewAdjust puts the
+        /// participant's view there at the XR Origin, facing its forward. False without an agreed calibration.
+        /// </summary>
+        public bool TrySeatPose(out Vector3 position, out Vector3 forward)
+        {
+            position = forward = Vector3.zero;
+            if (!HasAgreedCalibration || selfCalibration.pointCloudTransform == null) return false;
+            Transform capture = selfCalibration.pointCloudTransform;
+            Vector3 target = captureSetup.targetPositionInCapture;
+            target.y = 0;
+            Vector3 toCamera = captureSetup.primaryCameraPositionInCapture - target;
+            toCamera.y = 0;
+            if (toCamera.sqrMagnitude < 1e-6f) return false;
+            position = capture.TransformPoint(target);
+            forward = capture.TransformDirection(toCamera);
+            forward.y = 0;
+            if (forward.sqrMagnitude < 1e-6f) return false;
+            forward.Normalize();
+            return true;
+        }
+
+        static float Median(System.Collections.Generic.List<float> values)
+        {
+            var sorted = new System.Collections.Generic.List<float>(values);
+            sorted.Sort();
+            int n = sorted.Count;
+            return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+        }
+
+        /// <summary>
+        /// The headset is on the participant's head. The head device's tracking state includes Velocity exactly while
+        /// the headset is on (tested on Quest via Link with OpenXR, cwi-dis/VR2Gather#393); isTracked and userPresence
+        /// keep their last value while it is off. Without an XR head device: assumeHmdTrackedWithoutXrDevice.
+        /// </summary>
+        public bool HeadsetWorn()
+        {
+            InputDevice head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (!head.isValid) return assumeHmdTrackedWithoutXrDevice && hmd != null;
+            if (!head.TryGetFeatureValue(CommonUsages.trackingState, out InputTrackingState state)) return false;
+            return (state & InputTrackingState.Velocity) != 0;
+        }
+
+        /// <summary>Begin a (full) reset view. Forgets what was known about the participant, keeps the fit. Ends a
+        /// quick check or quick re-fit in progress.</summary>
         public void BeginResetView()
         {
+            checkWhenHeadsetWorn = false;
+            if (quickState != QuickState.None)
+            {
+                WriteQuickStats("quick=superseded");
+                quickState = QuickState.None;
+            }
             float now = Time.time;
             Knowledge.ForgetParticipant();
             lastProcessedBodyTime = selfCalibration != null ? selfCalibration.LastBodyTime : -1;
@@ -138,6 +325,12 @@ namespace Cwipc
 
         void Update()
         {
+            if (checkWhenHeadsetWorn && HeadsetWorn()) BeginQuickCheck();
+            if (quickState != QuickState.None)
+            {
+                UpdateQuick(Time.time);
+                return;
+            }
             if (!resetViewRunning) return;
             float now = Time.time;
             UpdateKnowledge(now);
@@ -314,6 +507,23 @@ namespace Cwipc
                 msg += $", distance_m={Statistics.Num(k.horizontalDistanceToTargetMetres, 3)}, facing_error_deg={Statistics.Num(k.facingErrorDegrees, 1)}";
             }
             Statistics.Output(nameof(PointCloudResetView), msg);
+#endif
+        }
+
+        void WriteQuickStats(string what)
+        {
+#if !VRT_WITHOUT_STATS
+            if (!writeStats) return;
+            Statistics.Output(nameof(PointCloudResetView), $"{what}, seconds={Statistics.Num(Time.time - quickBeginTime, 1)}");
+#endif
+        }
+
+        static string Num(float value, int decimals)
+        {
+#if !VRT_WITHOUT_STATS
+            return Statistics.Num(value, decimals);
+#else
+            return value.ToString("F" + decimals, System.Globalization.CultureInfo.InvariantCulture);
 #endif
         }
     }

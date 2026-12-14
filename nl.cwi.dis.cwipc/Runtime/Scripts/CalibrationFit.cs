@@ -100,6 +100,19 @@ namespace Cwipc
             samples.Clear();
         }
 
+        /// <summary>A copy of the samples, oldest first: to restore the fit later with SetSamples() (#119).</summary>
+        public CalibrationSample[] GetSamples()
+        {
+            return samples.ToArray();
+        }
+
+        /// <summary>Replace the samples by a copy of these (from GetSamples()).</summary>
+        public void SetSamples(CalibrationSample[] restored)
+        {
+            samples.Clear();
+            if (restored != null) foreach (var s in restored) Add(s);
+        }
+
         public void Add(CalibrationSample sample)
         {
             if (!(sample.weight > 0)) return;

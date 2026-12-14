@@ -136,9 +136,49 @@ namespace Cwipc
             if (panelMaterial != null) Destroy(panelMaterial);
         }
 
+        /// <summary>Only the instruction panel is showing, in the normal scene: during a quick re-fit (#119).</summary>
+        public bool ShowingPanelOnly { get; private set; }
+
+        [Header("Panel only (quick re-fit, #119)")]
+        [Tooltip("During a quick re-fit: distance of the instruction panel in front of the participant (metres)")]
+        public float panelOnlyDistanceMetres = 1.5f;
+        [Tooltip("During a quick re-fit: height of the instruction panel below the HMD (metres)")]
+        public float panelOnlyBelowHmdMetres = 0.25f;
+
+        /// <summary>The instruction panel alone, on top of the normal scene: the quick re-fit's instruction. Followed
+        /// from PointCloudResetView.QuickRefitRunning in Update, so it needs no wiring.</summary>
+        void EnterPanelOnly()
+        {
+            if (CalibrationLayer < 0 || calibrationWorldRoot == null || hmdCamera == null || parts.panel == null) return;
+            savedCullingMask = hmdCamera.cullingMask;
+            hmdCamera.cullingMask |= 1 << CalibrationLayer;
+            calibrationWorldRoot.gameObject.SetActive(true);
+            if (parts.wall != null) parts.wall.gameObject.SetActive(false);
+            if (parts.floor != null) parts.floor.gameObject.SetActive(false);
+            if (parts.captureCameras != null) parts.captureCameras.gameObject.SetActive(false);
+            if (parts.wayOutButton != null) parts.wayOutButton.gameObject.SetActive(false);
+            ShowingPanelOnly = true;
+            ApplyColors(0);
+            panelYawDegrees = followTargetYawDegrees = HmdYawDegrees();
+            awayFromPanelSince = -1;
+            UpdatePanelText();
+            UpdatePanelPosition(0);
+        }
+
+        void LeavePanelOnly()
+        {
+            if (!ShowingPanelOnly) return;
+            hmdCamera.cullingMask = savedCullingMask;
+            if (parts.wall != null) parts.wall.gameObject.SetActive(true);
+            calibrationWorldRoot.gameObject.SetActive(false);
+            ShowingPanelOnly = false;
+        }
+
         /// <summary>Show only the calibration world. Normally called from PointCloudResetView.begun.</summary>
         public void EnterCalibrationWorld()
         {
+            // A quick re-fit that turned into a full reset view.
+            LeavePanelOnly();
             if (leaving != null)
             {
                 // A new reset view during the "done" moment of the previous one: stay.
@@ -207,7 +247,19 @@ namespace Cwipc
 
         void Update()
         {
-            if (InCalibrationWorld) UpdatePresentation(Time.deltaTime);
+            if (InCalibrationWorld)
+            {
+                UpdatePresentation(Time.deltaTime);
+                return;
+            }
+            bool panelOnly = resetView != null && resetView.QuickRefitRunning;
+            if (panelOnly && !ShowingPanelOnly) EnterPanelOnly();
+            else if (!panelOnly && ShowingPanelOnly) LeavePanelOnly();
+            if (ShowingPanelOnly)
+            {
+                UpdatePanelText();
+                UpdatePanelPosition(Time.deltaTime);
+            }
         }
 
         void UpdatePresentation(float deltaTime)
@@ -272,7 +324,11 @@ namespace Cwipc
             TextMesh panelText = parts.panelText;
             if (panelText == null || resetView == null) return;
             string s;
-            if (resetView.ResetViewRunning)
+            if (resetView.QuickRefitRunning)
+            {
+                s = ResetViewWording.InstructionText(resetView.Instruction.id);
+            }
+            else if (resetView.ResetViewRunning)
             {
                 s = ResetViewWording.InstructionText(resetView.Instruction.id);
                 ResetViewKnowledge k = resetView.Knowledge;
@@ -340,9 +396,17 @@ namespace Cwipc
             Vector2 d = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
             float r = parts.wallRadiusMetres - 0.05f;
             Vector2 spot;
+            float height = panelHeightMetres;
             float pd = Vector2.Dot(p, d);
             float disc = pd * pd - (p.sqrMagnitude - r * r);
-            if (p.magnitude < r && disc >= 0)
+            if (ShowingPanelOnly)
+            {
+                // No wall: in front of the participant, a little below eye height. (During a quick re-fit the fit has
+                // been reset, so the wall's circle wouldn't be anywhere meaningful.)
+                spot = p + d * panelOnlyDistanceMetres;
+                height = hmdLocal.y - panelOnlyBelowHmdMetres;
+            }
+            else if (p.magnitude < r && disc >= 0)
             {
                 spot = p + d * (-pd + Mathf.Sqrt(disc));
             }
@@ -350,7 +414,7 @@ namespace Cwipc
             {
                 spot = p + d * panelFallbackDistanceMetres;
             }
-            panel.localPosition = new Vector3(spot.x, panelHeightMetres, spot.y);
+            panel.localPosition = new Vector3(spot.x, height, spot.y);
             // Face the participant (horizontally).
             Vector3 toHmd = new Vector3(p.x - spot.x, 0, p.y - spot.y);
             if (toHmd.sqrMagnitude > 1e-6f) panel.localRotation = Quaternion.LookRotation(-toHmd, Vector3.up);

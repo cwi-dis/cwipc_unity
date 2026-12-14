@@ -46,6 +46,10 @@ namespace Cwipc
         ComputerGaveUp,
         /// <summary>The participant gave up. There may be no fit.</summary>
         ParticipantGaveUp,
+        /// <summary>No reset view: the quick check found the remembered calibration still right (#119).</summary>
+        QuickCheckPassed,
+        /// <summary>No reset view: the quick re-fit made a new calibration (#119).</summary>
+        QuickRefitDone,
     }
 
     /// <summary>What kind of thing an instruction asks of the participant.</summary>

@@ -8,8 +8,12 @@ namespace Cwipc
 {
     /// <summary>
     /// Automatic self-calibration (#112, #109): fits the calibration transform between capture coordinates and
-    /// player space from the bodies found by HeadDetector and the HMD, and writes it into the local transform of
-    /// this GameObject (the point cloud GameObject; its parent is player space, normally the XR Origin).
+    /// tracking space from the bodies found by HeadDetector and the HMD, and places this GameObject (the point cloud
+    /// GameObject) with it.
+    ///
+    /// Tracking space is the HMD's parent (the XR Origin's Camera Offset), whatever this GameObject's parent is (#119):
+    /// when the view is set by moving the Camera Offset, the point cloud moves along and the fit stays valid. So the
+    /// estimate is applied as a world pose through the Camera Offset, every frame (LateUpdate).
     ///
     /// Put it on the point cloud GameObject (in the samples: PointCloudPipeline) and wire
     /// HeadDetector.bodyDetected to AddDetection(). A detection becomes a CalibrationFit sample only if the head
@@ -26,7 +30,7 @@ namespace Cwipc
         public Transform hmd;
         [Tooltip("Transform the detections are local to (the PointCloudRenderer's). Empty: the renderer found under this GameObject")]
         public Transform pointCloudTransform;
-        [Tooltip("Write the estimate into this GameObject's local transform. Off: only fit and report")]
+        [Tooltip("Place this GameObject with the estimate (through tracking space, the HMD's parent). Off: only fit and report")]
         public bool applyEstimate = true;
         [Tooltip("Minimum head confidence for a sample")]
         public float minHeadConfidence = 0.5f;
@@ -81,6 +85,36 @@ namespace Cwipc
         /// <summary>How many samples the fit has taken in so far (status Used). The reset view counts the new ones during confirmation.</summary>
         public int UsedSampleCount { get; private set; }
 
+        /// <summary>Tracking space: the HMD's parent (the XR Origin's Camera Offset). Samples and the estimate are in it.
+        /// Without an HMD parent: this GameObject's parent.</summary>
+        public Transform TrackingSpace => hmd != null && hmd.parent != null ? hmd.parent : transform.parent;
+
+        // The estimate that places this GameObject (#119): from its local coordinates to tracking space.
+        bool estimateApplied;
+        Quaternion appliedRotation = Quaternion.identity;
+        Vector3 appliedOffset;
+
+        void ApplyEstimate(CalibrationEstimate e)
+        {
+            estimateApplied = true;
+            appliedRotation = e.rotation;
+            appliedOffset = e.offset;
+            PlaceWithEstimate();
+        }
+
+        void PlaceWithEstimate()
+        {
+            Transform space = TrackingSpace;
+            if (!estimateApplied || space == null) return;
+            transform.SetPositionAndRotation(space.TransformPoint(appliedOffset), space.rotation * appliedRotation);
+        }
+
+        void LateUpdate()
+        {
+            // The Camera Offset may have moved (the view was set, the height changed): follow it.
+            PlaceWithEstimate();
+        }
+
         /// <summary>Forget all samples and put the transform back to identity.</summary>
         public void ResetFit()
         {
@@ -90,9 +124,67 @@ namespace Cwipc
             estimateInliers = 0;
             if (applyEstimate)
             {
+                estimateApplied = false;
                 transform.localPosition = Vector3.zero;
                 transform.localRotation = Quaternion.identity;
             }
+        }
+
+        // The samples of the most recent agreed fit in this run (#119): a new PointCloudSelfCalibration (in the next
+        // scene) starts with them, so a scene change doesn't lose the calibration. In memory only, not across restarts:
+        // after a restart the tracking space or a camera may have moved. The samples rather than the estimate, so new
+        // samples extend the fit as usual instead of replacing it with a fit of one sample. They are in tracking space,
+        // which a scene change doesn't move (where the new scene puts its XR Origin doesn't matter).
+        static CalibrationSample[] rememberedSamples;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ForgetRememberedCalibration()
+        {
+            // Also when entering Play mode without a domain reload.
+            rememberedSamples = null;
+        }
+
+        /// <summary>This component started with the calibration remembered from an earlier scene in this run (#119).
+        /// It may no longer be right (the runtime may have re-centred the tracking space): PointCloudResetView checks it.</summary>
+        public bool RestoredCalibration { get; private set; }
+
+        void Awake()
+        {
+            if (rememberedSamples == null || rememberedSamples.Length == 0) return;
+            fit.SetSamples(rememberedSamples);
+            Estimate = fit.Estimate(true);
+            if (!Estimate.HasValue) return;
+            var e = Estimate.Value;
+            agreed = e.agreed;
+            estimateYaw = e.yaw;
+            estimateOffset = e.offset;
+            estimateInliers = e.inliers;
+            residualDistance = e.residualDistance;
+            residualAngle = e.residualAngle;
+            if (applyEstimate && e.inliers >= fit.minInliers) ApplyEstimate(e);
+            RestoredCalibration = true;
+#if !VRT_WITHOUT_STATS
+            if (writeStats)
+            {
+                Statistics.Output(nameof(PointCloudSelfCalibration), $"calibration=restored, yaw={Statistics.Num(e.yaw, 1)}, " +
+                    $"offset_x={Statistics.Num(e.offset.x, 3)}, offset_y={Statistics.Num(e.offset.y, 3)}, offset_z={Statistics.Num(e.offset.z, 3)}, " +
+                    $"samples={e.samples}, inliers={e.inliers}, agreed={e.agreed}");
+            }
+#endif
+        }
+
+        /// <summary>
+        /// The quick check's measurement (#119): the HMD position minus the eye position of the most recent detection,
+        /// transformed with the current calibration, in world coordinates. False if there is no detection with a head.
+        /// </summary>
+        public bool TryHeadToHmd(out Vector3 difference)
+        {
+            difference = Vector3.zero;
+            if (hmd == null || pointCloudTransform == null || !LastBody.HasValue) return false;
+            DetectedBody body = LastBody.Value;
+            if (body.head.confidence < minHeadConfidence) return false;
+            difference = hmd.position - pointCloudTransform.TransformPoint(CalibrationFit.EyePosition(body));
+            return true;
         }
 
         void Start()
@@ -106,13 +198,14 @@ namespace Cwipc
 
         void Update()
         {
-            if (hmd == null || transform.parent == null) return;
+            Transform space = TrackingSpace;
+            if (hmd == null || space == null) return;
             float now = Time.time;
             history.Add(new HmdPose
             {
                 time = now,
-                position = transform.parent.InverseTransformPoint(hmd.position),
-                forward = transform.parent.InverseTransformDirection(hmd.forward),
+                position = space.InverseTransformPoint(hmd.position),
+                forward = space.InverseTransformDirection(hmd.forward),
             });
             while (history.Count > 0 && history[0].time < now - stillTime - 0.5f) history.RemoveAt(0);
             hmdStill = IsStill(now);
@@ -155,8 +248,8 @@ namespace Cwipc
                     agreed = e.agreed;
                     if (applyEstimate && e.inliers >= fit.minInliers)
                     {
-                        transform.localRotation = e.rotation;
-                        transform.localPosition = e.offset;
+                        ApplyEstimate(e);
+                        if (e.agreed) rememberedSamples = fit.GetSamples();
                     }
                 }
             }
@@ -165,7 +258,7 @@ namespace Cwipc
 
         SampleStatus Classify(DetectedBody body, ref CalibrationSample sample)
         {
-            if (hmd == null || transform.parent == null || history.Count == 0) return SampleStatus.NoHmd;
+            if (hmd == null || TrackingSpace == null || history.Count == 0) return SampleStatus.NoHmd;
             if (body.head.confidence < minHeadConfidence) return SampleStatus.NoHead;
             if (!(body.forwardConfidence > 0)) return SampleStatus.NoForward;
             if (!forwardStable) return SampleStatus.PoseUnstable;

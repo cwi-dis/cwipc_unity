@@ -235,12 +235,25 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
     /// </summary>
     void ResetViewWithPointCloud(bool canStop, string trigger)
     {
+        if (trigger == "hmd")
+        {
+            // The headset was put on: a quick re-fit if there is a calibration, which only falls back to a full reset
+            // view if it takes too long (cwi-dis/cwipc_unity#119).
+            if (debug) Debug.Log("ViewAdjust: ResetOrigin: headset put on, quick re-fit");
+#if !VRT_WITHOUT_STATS
+            Statistics.Output(Name(), $"reset_view=started, trigger={trigger}, method=headset_put_on");
+#endif
+            pointCloudResetView.HeadsetPutOn();
+            return;
+        }
         if (!pointCloudResetView.ResetViewRunning)
         {
             if (debug) Debug.Log("ViewAdjust: ResetOrigin: starting PointCloudResetView");
 #if !VRT_WITHOUT_STATS
             Statistics.Output(Name(), $"reset_view=started, trigger={trigger}, method=point_cloud");
 #endif
+            // Where the participant is now is where they are put back afterwards.
+            RememberSeatPlace("reset_view_start");
             pointCloudResetView.BeginResetView();
         }
         else if (canStop)
@@ -254,16 +267,95 @@ public class ViewAdjust : UnityEngine.XR.Interaction.Toolkit.Locomotion.Locomoti
         }
     }
 
+    // The seat place (cwi-dis/cwipc_unity#119): where in the scene the seat (PointCloudResetView.TrySeatPose) is put
+    // when the view is set. It is where the participant was in the scene when the (full) reset view started, so
+    // calibrating puts them back where they were, also after moving or teleporting. In player space (the XR Origin),
+    // so later locomotion takes it along; horizontal. Kept for the rest of the run, like the calibration: a quick
+    // re-fit after a re-centre, or a new scene, puts the seat at the same place.
+    static bool seatPlaceKnown;
+    static Vector3 seatPlacePosition;
+    static Vector3 seatPlaceForward;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ForgetSeatPlace()
+    {
+        seatPlaceKnown = false;
+    }
+
+    Transform PlayerSpace => player != null ? player.transform : cameraOffset != null ? cameraOffset.transform.parent : null;
+    Transform Hmd => playerCamera != null ? playerCamera.transform : pointCloudResetView != null ? pointCloudResetView.hmd : null;
+
+    /// <summary>The participant's place in the scene now becomes the seat place.</summary>
+    void RememberSeatPlace(string why)
+    {
+        Transform hmd = Hmd;
+        if (hmd == null) return;
+        RememberSeatPlace(hmd.position, hmd.forward, why);
+    }
+
+    void RememberSeatPlace(Vector3 worldPosition, Vector3 worldForward, string why)
+    {
+        Transform space = PlayerSpace;
+        if (space == null) return;
+        Vector3 position = space.InverseTransformPoint(worldPosition);
+        Vector3 forward = space.InverseTransformDirection(worldForward);
+        position.y = 0;
+        forward.y = 0;
+        if (forward.sqrMagnitude < 1e-6f) return;
+        seatPlacePosition = position;
+        seatPlaceForward = forward.normalized;
+        seatPlaceKnown = true;
+#if !VRT_WITHOUT_STATS
+        Statistics.Output(Name(), $"seat_place=remembered, why={why}, x={Statistics.Num(position.x, 3)}, z={Statistics.Num(position.z, 3)}, " +
+            $"yaw={Statistics.Num(Quaternion.LookRotation(seatPlaceForward).eulerAngles.y, 1)}");
+#endif
+    }
+
     /// <summary>
-    /// Wire PointCloudResetView.ended to this: the reset view is done, so the view has been adjusted.
+    /// Wire PointCloudResetView.ended to this: the reset view (or quick check or quick re-fit) is done. With a
+    /// calibration the view is set: the Camera Offset is turned and moved so that the seat (where the participant
+    /// should stand in the capture area, facing the way they should face there) is at the seat place: where the
+    /// participant was in the scene when the reset view started (cwi-dis/cwipc_unity#119). The point cloud follows the
+    /// Camera Offset (PointCloudSelfCalibration).
     /// </summary>
     public void PointCloudResetViewEnded(ResetViewEnding ending)
     {
         if (debug) Debug.Log($"ViewAdjust: PointCloudResetView ended: {ending}");
+        bool set = SetViewFromSeat(out float turnDegrees, out Vector3 move);
 #if !VRT_WITHOUT_STATS
-        Statistics.Output(Name(), $"reset_view=done, method=point_cloud, ending={ending}");
+        string msg = $"reset_view=done, method=point_cloud, ending={ending}, view_set={set}";
+        if (set) msg += $", turn_deg={Statistics.Num(turnDegrees, 1)}, move_x={Statistics.Num(move.x, 3)}, move_z={Statistics.Num(move.z, 3)}";
+        Statistics.Output(Name(), msg);
 #endif
         viewAdjusted.Invoke();
+    }
+
+    bool SetViewFromSeat(out float turnDegrees, out Vector3 move)
+    {
+        turnDegrees = 0;
+        move = Vector3.zero;
+        Transform space = PlayerSpace;
+        if (cameraOffset == null || space == null) return false;
+        if (!pointCloudResetView.TrySeatPose(out Vector3 seatPosition, out Vector3 seatForward)) return false;
+        // No seat place yet (a reset view that ViewAdjust didn't start, such as the first one when the headset is put
+        // on): where the participant was when it began.
+        if (!seatPlaceKnown)
+        {
+            Pose begin = pointCloudResetView.HmdPoseAtResetViewBegin;
+            RememberSeatPlace(begin.position, begin.forward, "reset_view_begin");
+        }
+        if (!seatPlaceKnown) return false;
+        Vector3 placePosition = space.TransformPoint(seatPlacePosition);
+        Vector3 placeForward = space.TransformDirection(seatPlaceForward);
+        placeForward.y = 0;
+        if (placeForward.sqrMagnitude < 1e-6f) return false;
+        turnDegrees = Vector3.SignedAngle(seatForward, placeForward, Vector3.up);
+        cameraOffset.transform.RotateAround(seatPosition, Vector3.up, turnDegrees);
+        move = placePosition - seatPosition;
+        move.y = 0;
+        cameraOffset.transform.position += move;
+        if (debug) Debug.Log($"ViewAdjust: view set from the seat: turned {turnDegrees:F1} degrees, moved {move}");
+        return true;
     }
 
     private IEnumerator _ResetOrigin()

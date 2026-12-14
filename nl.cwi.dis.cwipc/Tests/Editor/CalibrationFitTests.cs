@@ -177,5 +177,26 @@ namespace Cwipc.Tests
             // 12 degrees: contradicted even when it was agreed.
             Assert.IsFalse(FitWithYawSpread(12).Estimate(wasAgreed: true).Value.agreed);
         }
+
+        [Test]
+        public void RestoredSamplesGiveTheSameEstimate()
+        {
+            // #119: a new PointCloudSelfCalibration (next scene) starts with the samples of the previous one.
+            var fit = new CalibrationFit();
+            for (int i = 0; i < 8; i++) fit.Add(Sample(30, offset, new Vector3(0.1f * i, 1.6f, 1.5f), 170 + 3 * i, 0.01f, 1f));
+            var restored = new CalibrationFit();
+            restored.SetSamples(fit.GetSamples());
+            Assert.AreEqual(fit.Count, restored.Count);
+            var a = fit.Estimate(true).Value;
+            var b = restored.Estimate(true).Value;
+            Assert.AreEqual(a.yaw, b.yaw, 1e-4f);
+            Assert.AreEqual(a.offset.x, b.offset.x, 1e-5f);
+            Assert.AreEqual(a.offset.z, b.offset.z, 1e-5f);
+            Assert.AreEqual(a.agreed, b.agreed);
+            Assert.IsTrue(b.agreed);
+            // A copy: changing the original afterwards doesn't change the restored fit.
+            fit.Clear();
+            Assert.AreEqual(8, restored.Count);
+        }
     }
 }
