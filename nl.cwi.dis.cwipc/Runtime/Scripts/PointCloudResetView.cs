@@ -223,6 +223,8 @@ namespace Cwipc
         {
             position = forward = Vector3.zero;
             if (!HasAgreedCalibration || selfCalibration.pointCloudTransform == null) return false;
+            // After a quick check in a new scene no reset view has read the capture setup yet.
+            TryReadCaptureSetup();
             Transform capture = selfCalibration.pointCloudTransform;
             Vector3 target = captureSetup.targetPositionInCapture;
             target.y = 0;
