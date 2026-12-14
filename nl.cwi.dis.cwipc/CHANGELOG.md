@@ -1,9 +1,10 @@
 # Changelog
 
-## [unreleased]
+## [8.3.4] - 2026-12-14
 
-- Windows players get the Orbbec SDK's `extensions` folder too, so they no longer crash on the first Orbbec point cloud (#118)
 - Point cloud reset view: puts the participant back where they were, keeps the calibration across scenes, and a quick re-fit instead of the full reset view when the headset is put back on (#119)
+- Windows players get the Orbbec SDK's `extensions` folder too, so they no longer crash on the first Orbbec point cloud (#118)
+- Still uses cwipc 8.3.1
 
 ## [8.3.3] - 2026-12-13
 
