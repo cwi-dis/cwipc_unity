@@ -2,6 +2,8 @@
 
 ## [unreleased]
 
+- Windows players get the Orbbec SDK's `extensions` folder too, so they no longer crash on the first Orbbec point cloud (#118)
+
 ## [8.3.3] - 2026-12-13
 
 - Completely reworked self-calibration of point clouds: the point cloud is fitted to the HMD automatically, and a calibration world guides the participant to a good capture position. `ViewAdjust`'s old point cloud alignment is deprecated (#108, #116)

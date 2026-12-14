@@ -85,6 +85,25 @@ namespace Cwipc {
                 File.Copy(file, destFile, true);
                 Debug.Log($"CopyCwipcDLLs.CopyFiles copied {file} to {destFile}");
             }
+            // OrbbecSDK loads its plugins (point cloud filter, frame processor, depth engine) from an
+            // "extensions" folder next to OrbbecSDK.dll. Without it the SDK crashes on the first
+            // point cloud instead of reporting an error (#118).
+            string extensionsDir = Path.Combine(srcDir, "extensions");
+            if (Directory.Exists(extensionsDir))
+            {
+                CopyDLLsRecursively(extensionsDir, Path.Combine(dstDir, "extensions"));
+            }
+        }
+
+        void CopyDLLsRecursively(string srcDir, string dstDir)
+        {
+            foreach (var file in Directory.GetFiles(srcDir, "*.dll", SearchOption.AllDirectories))
+            {
+                string destFile = Path.Combine(dstDir, Path.GetRelativePath(srcDir, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(destFile));
+                File.Copy(file, destFile, true);
+                Debug.Log($"CopyCwipcDLLs.CopyFiles copied {file} to {destFile}");
+            }
         }
     }
 }
